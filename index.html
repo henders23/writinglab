@@ -19,12 +19,11 @@
 
     <div class="intro-grid">
       <div class="intro-copy">
-        <p class="kicker">Academic writing, one skill at a time</p>
         <h1 id="intro-title">Learn from your own draft</h1>
         <p class="lead">Upload a draft and choose what you want to work on. Draft Lab finds places in your writing that are worth a second look, then teaches the skill behind them in a short mini-lesson. It never rewrites your text: you make the changes.</p>
 
         <ol class="how">
-          <li><span class="how-num">1</span><div><strong>Add your draft</strong><span>Paste it in or upload a text file.</span></div></li>
+          <li><span class="how-num">1</span><div><strong>Add your draft</strong><span>Paste it in or upload a Word document, PDF or text file.</span></div></li>
           <li><span class="how-num">2</span><div><strong>Choose your focus</strong><span>Academic style, concision, argumentation and more.</span></div></li>
           <li><span class="how-num">3</span><div><strong>Learn, then revise</strong><span>Mini-lessons with examples and practice, then you apply the skill to your own sentences.</span></div></li>
         </ol>
@@ -50,9 +49,9 @@
         <textarea id="draft-text" rows="9" placeholder="Paste your draft here…"></textarea>
 
         <div class="file-row">
-          <label for="draft-file" class="btn btn-ghost">Upload .txt file</label>
-          <input id="draft-file" type="file" accept=".txt,.md,text/plain" class="visually-hidden">
-          <span id="file-name" class="muted"></span>
+          <label for="draft-file" class="btn btn-ghost">Upload your work</label>
+          <input id="draft-file" type="file" accept=".docx,.doc,.pdf,.txt,.md,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword,application/pdf,text/plain" class="visually-hidden">
+          <span id="file-name" class="muted" aria-live="polite"></span>
         </div>
 
         <button type="submit" class="btn btn-primary btn-wide">Continue to my draft</button>

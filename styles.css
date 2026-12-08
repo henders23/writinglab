@@ -52,7 +52,6 @@ button { font: inherit; }
 .pill { font-size: 12px; font-weight: 600; color: var(--muted); background: #ECECE7; border-radius: 999px; padding: 3px 10px; }
 .intro-grid { max-width: 1200px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 56px; align-items: flex-start; }
 .intro-copy { flex: 1 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
-.kicker { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--amber-dark); }
 .intro h1 { margin: 0; font-family: var(--serif); font-weight: 600; font-size: clamp(36px, 5vw, 56px); line-height: 1.08; letter-spacing: -0.01em; }
 .lead { margin: 0; font-size: 18px; line-height: 1.6; color: var(--ink-2); max-width: 56ch; }
 .how { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 16px; }
@@ -74,6 +73,7 @@ button { font: inherit; }
 .intro-card textarea { resize: vertical; font-family: var(--serif); font-size: 15px; }
 .intro-card .btn-ghost[for] { font-weight: 500; }
 .file-row { display: flex; align-items: center; gap: 12px; margin: 2px 0 8px; flex-wrap: wrap; }
+.file-error { color: #B42318; }
 .or { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 12px; }
 .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 

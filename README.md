@@ -8,7 +8,7 @@ The app never rewrites the student's text. Practice uses new sentences; the stud
 
 ## Screens
 
-1. **Intro**: what the app does, plus a form to paste or upload a draft (or try the sample).
+1. **Intro**: what the app does, plus a form to paste or upload a draft (or try the sample). Uploads can be Word (.docx), PDF or plain text. The text is extracted in the browser: Word and PDF parsers ([mammoth](https://github.com/mwilliamson/mammoth.js) and [PDF.js](https://mozilla.github.io/pdf.js/)) load from jsDelivr only when such a file is chosen. Older .doc files and scanned PDFs can't be read; the app says so.
 2. **My draft**: focus sidebar, the draft with coloured markers, and the mini-lesson panel.
 
 A second mode, **Tutor feedback** (learning from tutors' comments), is planned.

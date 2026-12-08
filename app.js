@@ -371,13 +371,125 @@
     showWorkspace(userDoc($('draft-title').value, text));
   });
 
+  // ---------- Reading uploaded work (.docx, .pdf, .txt) ----------
+  // The parsers are loaded from a CDN only when a Word or PDF file is chosen.
+
+  var MAMMOTH_URL = 'https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js';
+  var PDFJS_URL = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs';
+  var PDFJS_WORKER_URL = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
+
+  function loadScript(src) {
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = src;
+      s.onload = resolve;
+      s.onerror = function () { reject(new Error('load')); };
+      document.head.appendChild(s);
+    });
+  }
+
+  function fileExt(name) { var m = /\.([^.]+)$/.exec(name || ''); return m ? m[1].toLowerCase() : ''; }
+
+  function readDocx(f) {
+    var lib = window.mammoth ? Promise.resolve() : loadScript(MAMMOTH_URL);
+    return Promise.all([lib, f.arrayBuffer()]).then(function (r) {
+      return window.mammoth.extractRawText({ arrayBuffer: r[1] });
+    }).then(function (res) { return res.value; });
+  }
+
+  // Rebuilds paragraphs from a PDF: lines are joined, and a larger vertical gap
+  // (or an indented first line) starts a new paragraph.
+  function readPdf(f) {
+    return Promise.all([import(PDFJS_URL), f.arrayBuffer()]).then(function (r) {
+      var pdfjs = r[0];
+      pdfjs.GlobalWorkerOptions.workerSrc = PDFJS_WORKER_URL;
+      return pdfjs.getDocument({ data: r[1] }).promise;
+    }).then(function (pdf) {
+      var pages = [];
+      for (var i = 1; i <= pdf.numPages; i++) {
+        pages.push(pdf.getPage(i).then(function (p) { return p.getTextContent(); }));
+      }
+      return Promise.all(pages);
+    }).then(function (contents) {
+      var lines = [];
+      contents.forEach(function (c, pageIndex) {
+        var cur = null, firstOnPage = pageIndex > 0;
+        function endLine() {
+          if (cur && cur.text.trim()) { cur.newPage = firstOnPage; firstOnPage = false; lines.push(cur); }
+          cur = null;
+        }
+        c.items.forEach(function (it) {
+          if (typeof it.str !== 'string') return;
+          if (it.str) {
+            var y = it.transform[5], x = it.transform[4], h = Math.abs(it.transform[3]) || it.height || 10;
+            if (cur && Math.abs(y - cur.y) > h * 0.5) endLine();
+            if (!cur) cur = { y: y, x: x, h: h, right: x, text: '' };
+            cur.text += it.str;
+            cur.right = Math.max(cur.right, x + (it.width || 0));
+          }
+          if (it.hasEOL) endLine();
+        });
+        endLine();
+      });
+      if (!lines.length) return '';
+
+      var gaps = [], xs = [], rights = [];
+      for (var i = 1; i < lines.length; i++) {
+        var g = lines[i - 1].y - lines[i].y;
+        if (!lines[i].newPage && g > 0) gaps.push(g);
+      }
+      lines.forEach(function (l) { xs.push(l.x); rights.push(l.right); });
+      gaps.sort(function (a, b) { return a - b; });
+      xs.sort(function (a, b) { return a - b; });
+      rights.sort(function (a, b) { return a - b; });
+      var rightX = rights[Math.floor(rights.length * 3 / 4)];
+      var lineGap = gaps.length ? gaps[Math.floor(gaps.length / 2)] : 14;
+      var leftX = xs[Math.floor(xs.length / 4)];
+
+      var out = lines[0].text.trim();
+      for (var j = 1; j < lines.length; j++) {
+        var prev = lines[j - 1], l = lines[j], t = l.text.trim();
+        var gap = prev.y - l.y;
+        var shortEnd = /[.?!:"'\u201D\u2019)]$/.test(prev.text.trim()) && rightX - prev.right > prev.h * 4;
+        var breakPara = (!l.newPage && (gap > lineGap * 1.4 || gap < 0)) || (l.x - leftX > l.h * 1.2) || shortEnd;
+        if (breakPara) out += '\n\n' + t;
+        else if (/[A-Za-z]-$/.test(out) && /^[a-z]/.test(t)) out = out.slice(0, -1) + t;
+        else out += ' ' + t;
+      }
+      return out;
+    });
+  }
+
+  function friendly(msg) { var e = new Error(msg); e.friendly = true; return e; }
+
+  function readFileText(f) {
+    var ext = fileExt(f.name);
+    if (ext === 'docx' || f.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') return readDocx(f);
+    if (ext === 'pdf' || f.type === 'application/pdf') return readPdf(f);
+    if (ext === 'doc' || f.type === 'application/msword') {
+      return Promise.reject(friendly("Older .doc files can't be read. In Word, choose Save As, pick .docx or PDF, then upload that."));
+    }
+    return f.text();
+  }
+
   $('draft-file').addEventListener('change', function (e) {
     var f = e.target.files && e.target.files[0];
     if (!f) return;
-    $('file-name').textContent = f.name;
-    var reader = new FileReader();
-    reader.onload = function () { $('draft-text').value = String(reader.result || ''); };
-    reader.readAsText(f);
+    var status = $('file-name');
+    status.classList.remove('file-error');
+    status.textContent = 'Reading ' + f.name + '…';
+    readFileText(f).then(function (text) {
+      text = String(text || '').replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+      if (!text) throw friendly("We couldn't find any text in " + f.name + '. If it is a scanned PDF, try the Word version or paste your draft instead.');
+      $('draft-text').value = text;
+      $('draft-text').removeAttribute('aria-invalid');
+      status.textContent = f.name;
+    }).catch(function (err) {
+      status.classList.add('file-error');
+      status.textContent = err && err.friendly
+        ? err.message
+        : "Sorry, we couldn't read " + f.name + '. Try saving it as .docx or PDF again, or paste your draft instead.';
+    }).then(function () { e.target.value = ''; });
   });
 
   $('back').addEventListener('click', showIntro);
