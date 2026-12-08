@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Draft Lab – learn from your own writing</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Intro screen -->
+  <section id="intro" class="intro" aria-labelledby="intro-title">
+    <header class="intro-top">
+      <div class="brand">Draft Lab</div>
+      <span class="pill">Prototype</span>
+    </header>
+
+    <div class="intro-grid">
+      <div class="intro-copy">
+        <p class="kicker">Academic writing, one skill at a time</p>
+        <h1 id="intro-title">Learn from your own draft</h1>
+        <p class="lead">Upload a draft and choose what you want to work on. Draft Lab finds places in your writing that are worth a second look, then teaches the skill behind them in a short mini-lesson. It never rewrites your text: you make the changes.</p>
+
+        <ol class="how">
+          <li><span class="how-num">1</span><div><strong>Add your draft</strong><span>Paste it in or upload a text file.</span></div></li>
+          <li><span class="how-num">2</span><div><strong>Choose your focus</strong><span>Academic style, concision, argumentation and more.</span></div></li>
+          <li><span class="how-num">3</span><div><strong>Learn, then revise</strong><span>Mini-lessons with examples and practice, then you apply the skill to your own sentences.</span></div></li>
+        </ol>
+
+        <div class="modes" aria-label="Modes">
+          <div class="mode mode-on">
+            <strong>My draft</strong>
+            <span>Learn from your writing before you submit.</span>
+          </div>
+          <div class="mode">
+            <strong>Tutor feedback <em class="soon">Coming soon</em></strong>
+            <span>Turn your tutor's comments into lessons.</span>
+          </div>
+        </div>
+      </div>
+
+      <form id="intro-form" class="intro-card" aria-label="Start with a draft">
+        <h2>Start with a draft</h2>
+        <label for="draft-title">Essay question or title</label>
+        <input id="draft-title" type="text" placeholder="e.g. How has social media changed political participation?">
+
+        <label for="draft-text">Your draft</label>
+        <textarea id="draft-text" rows="9" placeholder="Paste your draft here…"></textarea>
+
+        <div class="file-row">
+          <label for="draft-file" class="btn btn-ghost">Upload .txt file</label>
+          <input id="draft-file" type="file" accept=".txt,.md,text/plain" class="visually-hidden">
+          <span id="file-name" class="muted"></span>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-wide">Continue to my draft</button>
+        <div class="or"><span>or</span></div>
+        <button type="button" id="use-sample" class="btn btn-ghost btn-wide">Try it with a sample draft</button>
+        <p class="muted small">Your draft stays in your browser. In this prototype, learning points are shown for the sample draft only.</p>
+      </form>
+    </div>
+  </section>
+
+  <!-- Workspace screen -->
+  <div id="workspace" class="workspace" hidden>
+    <header class="topbar">
+      <button type="button" id="back" class="brand brand-btn" aria-label="Back to start">Draft Lab</button>
+      <div id="doc-label" class="muted doc-label"></div>
+      <nav class="segmented" aria-label="Mode">
+        <button type="button" class="seg seg-on" aria-pressed="true">My draft</button>
+        <button type="button" class="seg" aria-pressed="false" disabled title="Coming soon">Tutor feedback</button>
+      </nav>
+    </header>
+
+    <div class="ws-body">
+      <aside class="sidebar" aria-label="Focus">
+        <div class="eyebrow">Focus on</div>
+        <div id="focus" class="focus"></div>
+        <button type="button" id="find" class="btn btn-primary">Find learning points</button>
+        <p class="muted small">Draft Lab won't rewrite your text. It points to places worth a second look and teaches the skill in a short lesson, so you make the change.</p>
+      </aside>
+
+      <main class="main">
+        <div class="draft-col">
+          <div id="legend" class="legend"></div>
+          <div id="notice" class="notice" hidden></div>
+          <article id="draft" class="draft"></article>
+          <p class="muted small">Select a marker in your draft to open its mini-lesson.</p>
+        </div>
+
+        <section class="lessons" aria-label="Mini-lessons">
+          <div id="tabs" class="tabs" role="tablist"></div>
+          <div id="lesson" class="lesson"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
