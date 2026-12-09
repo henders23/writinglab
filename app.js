@@ -15,6 +15,11 @@
   var SAMPLE = {
     title: "How has social media changed young people's political participation?",
     label: 'Sample draft · POLI1002 · Social media and youth participation',
+    rationale: {
+      np: 'You describe three events as full clauses ("When young people share…", "because the algorithms decide…"). Turning some into noun phrases would make your argument sound more analytical.',
+      pv: 'Three phrases, such as "a lot of things" and "a big problem", leave the reader guessing. Naming exactly what you mean will make your claims clearer and easier to check.',
+      cv: 'Two places use more words than the idea needs. Tightening them frees up words for analysis and makes your argument easier to follow.'
+    },
     // Each paragraph is a list of plain strings and highlighted spots.
     paragraphs: [
       ['Social media has changed ', { t: 'a lot of things', s: 'pv', n: 1, q: 'Which things, exactly, has social media changed? Could you name them?' }, ' about how young people get involved in politics. ', { t: 'Lots of', s: 'pv', n: 2, q: 'How many young people? Is there a figure, or a more precise word?' }, ' young people use platforms like TikTok and Instagram every day, ', { t: 'and this means that', s: 'cv', n: 1, q: 'Could a shorter link do the work of these four words?' }, ' they see political content more often than older people do.'],
@@ -143,6 +148,13 @@
       yours: 'Which of the three checks applies to each spot below? Count your words before and after.',
       reflect: 'Reflect: where in your writing do extra words creep in: openings, links between ideas, or conclusions?'
     }
+  };
+
+  // Used when the analysis gives no rationale for a skill.
+  var RATIONALE_FALLBACK = {
+    np: 'We found {n} in your draft where an event is written as a full clause. Practising noun phrases will help you write about ideas, not just events.',
+    pv: 'We found {n} in your draft where a vague word leaves the reader guessing. Precise words make your claims clearer.',
+    cv: 'We found {n} in your draft where you use more words than the idea needs. Concise writing leaves room for analysis.'
   };
 
   // Sidebar structure. Only skills with a lesson key are wired to highlights.
@@ -274,11 +286,12 @@
         if (typeof seg === 'string') return esc(seg);
         if (!state.on[seg.s]) return esc(seg.t);
         var label = SKILLS[seg.s].letter + seg.n;
-        return '<mark class="hl hl-' + seg.s + '">' + esc(seg.t) + '</mark>' +
+        return '<mark class="hl hl-' + seg.s + '" id="spot-' + seg.s + '-' + seg.n + '">' + esc(seg.t) + '</mark>' +
           '<button type="button" class="marker bg-' + seg.s + '" data-tab="' + seg.s + '" aria-label="' + SKILLS[seg.s].name + ', spot ' + seg.n + '"' + (seg.q ? ' title="' + esc(seg.q) + '"' : '') + '>' + label + '</button>';
       }).join('') + '</p>';
     });
     $('draft').innerHTML = html;
+    updateFocus();
 
     var notice = $('notice');
     var msg = '';
@@ -298,6 +311,34 @@
     notice.hidden = !msg;
     notice.setAttribute('role', 'status');
     notice.innerHTML = msg;
+  }
+
+  // The open lesson's spots are circled in the draft; other skills fade back.
+  function updateFocus() {
+    var tab = activeTab();
+    var hasSpots = !!tab && countSpots(tab) > 0;
+    $('draft').className = 'draft' + (hasSpots ? ' focus-' + tab : '');
+    Array.prototype.forEach.call($('draft').querySelectorAll('.hl.pulse'), function (m) { m.classList.remove('pulse'); });
+    $('draft-hint').textContent = hasSpots
+      ? 'The places this lesson is about are circled. Select a marker to switch lessons.'
+      : 'Select a marker in your draft to open its mini-lesson.';
+  }
+
+  function goToSpot(id) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el.classList.remove('pulse');
+    void el.offsetWidth; // restart the animation
+    el.classList.add('pulse');
+    setTimeout(function () { el.classList.remove('pulse'); }, 2600);
+  }
+
+  function rationaleFor(tab) {
+    var n = countSpots(tab);
+    if (!n) return 'We didn\'t find this pattern in your draft, so this lesson is optional practice.';
+    var r = state.doc.rationale && state.doc.rationale[tab];
+    return r || RATIONALE_FALLBACK[tab].replace('{n}', n === 1 ? '1 place' : n + ' places');
   }
 
   // ---------- Render: lessons ----------
@@ -328,6 +369,9 @@
     var color = SKILLS[tab].color;
     el.className = 'lesson ' + tab;
     var h = '';
+    var first = spotsFor(tab)[0];
+    h += '<div class="why-box why-' + tab + '"><div class="why-label">Why this lesson?</div><p>' + esc(rationaleFor(tab)) + '</p>' +
+      (first ? '<button type="button" class="why-btn" data-goto="spot-' + tab + '-' + first.n + '">Show me in my draft</button>' : '') + '</div>';
     h += '<div><div class="lk" style="color:' + (tab === 'np' ? 'var(--amber-dark)' : tab === 'pv' ? 'var(--blue-dark)' : 'var(--teal-dark)') + '">' + L.kicker + '</div>';
     h += '<h2>' + L.title + '</h2><p class="intro-p">' + L.intro + '</p></div>';
     h += '<div><h3>Why it matters</h3><ul>' + L.why.map(function (w) { return '<li>' + w + '</li>'; }).join('') + '</ul></div>';
@@ -367,7 +411,8 @@
       spots.forEach(function (sp) {
         h += '<label class="check spot"><input type="checkbox" style="accent-color:' + color + '">' +
           '<span><strong>' + SKILLS[tab].letter + sp.n + '</strong> “' + esc(shorten(sp.t, 70)) + '”' +
-          (sp.q ? '<span class="spot-q">' + esc(sp.q) + '</span>' : '') + '</span></label>';
+          (sp.q ? '<span class="spot-q">' + esc(sp.q) + '</span>' : '') + '</span>' +
+          '<button type="button" class="show-link" data-goto="spot-' + tab + '-' + sp.n + '" aria-label="Show ' + SKILLS[tab].letter + sp.n + ' in my draft">Show</button></label>';
       });
     } else {
       h += '<p>No spots for this skill were found in your draft. The practice above is still worth a go, and you can check your next draft.</p>';
@@ -388,7 +433,7 @@
   // ---------- Loading drafts ----------
 
   function sampleDoc() {
-    return { id: Date.now(), title: SAMPLE.title, label: SAMPLE.label, paragraphs: SAMPLE.paragraphs, sample: true, status: 'done' };
+    return { id: Date.now(), title: SAMPLE.title, label: SAMPLE.label, paragraphs: SAMPLE.paragraphs, rationale: SAMPLE.rationale, sample: true, status: 'done' };
   }
 
   function splitParas(text) {
@@ -452,6 +497,7 @@
     postJSON(API_ANALYSE, { title: doc.title, text: doc.text, skills: ['np', 'pv', 'cv'] })
       .then(function (res) {
         doc.paragraphs = buildSegments(doc.text, res.spots || []);
+        doc.rationale = res.rationale || {};
         doc.status = 'done';
       })
       .catch(function (err) {
@@ -645,13 +691,14 @@
   });
 
   document.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-tab],[data-check],[data-reveal],#load-sample,#retry');
+    var t = e.target.closest('[data-tab],[data-check],[data-reveal],[data-goto],#load-sample,#retry');
     if (!t) return;
     if (t.id === 'load-sample') { showWorkspace(sampleDoc()); return; }
     if (t.id === 'retry') { analyse(state.doc); return; }
+    if (t.dataset.goto) { e.preventDefault(); goToSpot(t.dataset.goto); return; }
     if (t.dataset.tab) {
       state.tab = t.dataset.tab;
-      renderTabs(); renderLesson();
+      renderTabs(); renderLesson(); updateFocus();
       if (t.classList.contains('marker') && window.innerWidth < 1100) $('tabs').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } else if (t.dataset.check) {
       checkAnswers(t.dataset.check);
