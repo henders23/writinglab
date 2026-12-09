@@ -17,9 +17,9 @@
     label: 'Sample draft · POLI1002 · Social media and youth participation',
     // Each paragraph is a list of plain strings and highlighted spots.
     paragraphs: [
-      ['Social media has changed ', { t: 'a lot of things', s: 'pv', n: 1 }, ' about how young people get involved in politics. ', { t: 'Lots of', s: 'pv', n: 2 }, ' young people use platforms like TikTok and Instagram every day, ', { t: 'and this means that', s: 'cv', n: 1 }, ' they see political content more often than older people do.'],
-      [{ t: 'When young people share political posts', s: 'np', n: 1 }, ', it can make their friends more interested in elections. However, ', { t: 'because the algorithms decide what people see', s: 'np', n: 2 }, ', users often only see ', { t: 'opinions that are the same as theirs', s: 'cv', n: 2 }, '. This is ', { t: 'a big problem', s: 'pv', n: 3 }, ' because it makes people more divided.'],
-      ['Also, ', { t: 'when governments try to control what is posted online', s: 'np', n: 3 }, ', it affects how freely people can discuss politics. Overall, social media is mostly positive for democracy, but it needs to be regulated carefully.']
+      ['Social media has changed ', { t: 'a lot of things', s: 'pv', n: 1, q: 'Which things, exactly, has social media changed? Could you name them?' }, ' about how young people get involved in politics. ', { t: 'Lots of', s: 'pv', n: 2, q: 'How many young people? Is there a figure, or a more precise word?' }, ' young people use platforms like TikTok and Instagram every day, ', { t: 'and this means that', s: 'cv', n: 1, q: 'Could a shorter link do the work of these four words?' }, ' they see political content more often than older people do.'],
+      [{ t: 'When young people share political posts', s: 'np', n: 1, q: 'Who does what here? Which word could name the act of sharing?' }, ', it can make their friends more interested in elections. However, ', { t: 'because the algorithms decide what people see', s: 'np', n: 2, q: 'What action is described? Could it become a noun phrase that leads the sentence?' }, ', users often only see ', { t: 'opinions that are the same as theirs', s: 'cv', n: 2, q: 'Is there one word that means "the same as theirs"?' }, '. This is ', { t: 'a big problem', s: 'pv', n: 3, q: 'Big in what way: serious, widespread, long-lasting?' }, ' because it makes people more divided.'],
+      ['Also, ', { t: 'when governments try to control what is posted online', s: 'np', n: 3, q: 'Which noun names the act of controlling? What does that idea then do?' }, ', it affects how freely people can discuss politics. Overall, social media is mostly positive for democracy, but it needs to be regulated carefully.']
     ]
   };
 
@@ -65,7 +65,7 @@
           'c) The use of AI tools in schools may require teacher training.'
         ]
       },
-      yours: 'Spots N1–N3 each describe an event as a full clause. Try the four steps on each one yourself.',
+      yours: 'Each spot below describes an event as a full clause. Try the four steps on each one yourself.',
       reflect: 'Reflect: did your noun phrase keep the meaning of the original, and is the sentence easier or harder to read?'
     },
     pv: {
@@ -103,7 +103,7 @@
           'b) Pollution is a persistent public health problem for cities.'
         ]
       },
-      yours: 'Spots V1–V3. For each one, ask "what exactly?" before you choose a new word.',
+      yours: 'For each spot below, ask "what exactly?" before you choose a new word.',
       reflect: 'Reflect: which vague words do you tend to reach for when you write quickly?'
     },
     cv: {
@@ -140,7 +140,7 @@
           'b) Nobody expected the outcome. (4 words)'
         ]
       },
-      yours: 'Spots C1 and C2. Which of the three checks applies to each? Count your words before and after.',
+      yours: 'Which of the three checks applies to each spot below? Count your words before and after.',
       reflect: 'Reflect: where in your writing do extra words creep in: openings, links between ideas, or conclusions?'
     }
   };
@@ -167,13 +167,17 @@
   // ---------- State ----------
 
   var state = {
-    doc: null,           // { title, label, paragraphs, sample: bool }
+    doc: null,           // { id, title, label, text, paragraphs: [segments], sample, status, error }
     on: { np: true, pv: true, cv: true },
     tab: 'np',
     ans: {},
-    checked: {},
+    fb: {},              // activity item id -> [ok, feedback]
+    checking: {},        // skill -> true while answers are being checked
     reveal: {}
   };
+
+  var API_ANALYSE = '/api/analyse';
+  var API_CHECK = '/api/check';
 
   // ---------- Helpers ----------
 
@@ -183,15 +187,31 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
+  function ready() { return !!state.doc && (state.doc.sample || state.doc.status === 'done'); }
   function activeTab() {
-    if (!state.doc || !state.doc.sample) return null;
+    if (!ready()) return null;
     if (state.on[state.tab]) return state.tab;
     return ['np', 'pv', 'cv'].filter(function (k) { return state.on[k]; })[0] || null;
   }
-  function countSpots(key) {
-    var n = 0;
-    SAMPLE.paragraphs.forEach(function (p) { p.forEach(function (seg) { if (typeof seg !== 'string' && seg.s === key) n++; }); });
-    return n;
+  function spotsFor(key) {
+    var out = [];
+    state.doc.paragraphs.forEach(function (p) { p.forEach(function (seg) { if (typeof seg !== 'string' && seg.s === key) out.push(seg); }); });
+    return out;
+  }
+  function countSpots(key) { return spotsFor(key).length; }
+  function shorten(t, n) { return t.length > n ? t.slice(0, n - 1) + '…' : t; }
+
+  function postJSON(url, body) {
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok) { var e = new Error(j.error || ('HTTP ' + r.status)); e.code = j.error || 'http'; throw e; }
+        return j;
+      });
+    });
   }
 
   // ---------- Screens ----------
@@ -204,6 +224,7 @@
     $('doc-label').textContent = doc.label;
     renderAll();
     window.scrollTo(0, 0);
+    if (!doc.sample) analyse(doc);
   }
 
   function showIntro() {
@@ -231,12 +252,15 @@
       }
     });
     $('focus').innerHTML = html;
+    var busy = state.doc && state.doc.status === 'loading';
+    $('find').disabled = busy;
+    $('find').textContent = busy ? 'Finding learning points…' : 'Find learning points';
   }
 
   // ---------- Render: draft ----------
 
   function renderLegend() {
-    if (!state.doc.sample) { $('legend').innerHTML = ''; return; }
+    if (!ready()) { $('legend').innerHTML = ''; return; }
     $('legend').innerHTML = ['np', 'pv', 'cv'].filter(function (k) { return state.on[k]; }).map(function (k) {
       return '<span><span class="chip bg-' + k + '">' + SKILLS[k].letter + '</span>' + SKILLS[k].name + '</span>';
     }).join('');
@@ -245,35 +269,42 @@
   function renderDraft() {
     var d = state.doc;
     var html = d.title ? '<h1>' + esc(d.title) + '</h1>' : '';
-    if (d.sample) {
-      d.paragraphs.forEach(function (p) {
-        html += '<p>' + p.map(function (seg) {
-          if (typeof seg === 'string') return esc(seg);
-          if (!state.on[seg.s]) return esc(seg.t);
-          var label = SKILLS[seg.s].letter + seg.n;
-          return '<mark class="hl hl-' + seg.s + '">' + esc(seg.t) + '</mark>' +
-            '<button type="button" class="marker bg-' + seg.s + '" data-tab="' + seg.s + '" aria-label="' + SKILLS[seg.s].name + ', spot ' + seg.n + '">' + label + '</button>';
-        }).join('') + '</p>';
-      });
-    } else {
-      d.paragraphs.forEach(function (p) { html += '<p>' + esc(p) + '</p>'; });
-    }
+    d.paragraphs.forEach(function (p) {
+      html += '<p>' + p.map(function (seg) {
+        if (typeof seg === 'string') return esc(seg);
+        if (!state.on[seg.s]) return esc(seg.t);
+        var label = SKILLS[seg.s].letter + seg.n;
+        return '<mark class="hl hl-' + seg.s + '">' + esc(seg.t) + '</mark>' +
+          '<button type="button" class="marker bg-' + seg.s + '" data-tab="' + seg.s + '" aria-label="' + SKILLS[seg.s].name + ', spot ' + seg.n + '"' + (seg.q ? ' title="' + esc(seg.q) + '"' : '') + '>' + label + '</button>';
+      }).join('') + '</p>';
+    });
     $('draft').innerHTML = html;
 
     var notice = $('notice');
+    var msg = '';
     if (!d.sample) {
-      notice.hidden = false;
-      notice.innerHTML = 'This prototype isn\'t connected to the analysis service yet, so it can\'t find learning points in your own draft. <button type="button" class="btn btn-ghost" id="load-sample" style="min-height:36px;margin-left:6px">Load the sample draft</button>';
-    } else {
-      notice.hidden = true;
+      if (d.status === 'loading') {
+        msg = '<span class="spinner" aria-hidden="true"></span>Reading your draft for learning points. This usually takes 10 to 30 seconds.';
+      } else if (d.status === 'error') {
+        if (d.error === 'not_configured') msg = "The analysis service isn't set up yet, so we can't read your draft. (Site owner: add ANTHROPIC_API_KEY in the Vercel project settings.)";
+        else if (d.error === 'too_long') msg = 'Your draft is too long to analyse in one go (the limit is about 30,000 characters). Try a section of it.';
+        else msg = "Sorry, we couldn't analyse your draft just now.";
+        msg += ' <button type="button" class="btn btn-ghost" id="retry" style="min-height:36px;margin-left:6px">Try again</button>' +
+          ' <button type="button" class="btn btn-ghost" id="load-sample" style="min-height:36px">Use the sample draft</button>';
+      } else if (d.status === 'done' && !['np', 'pv', 'cv'].some(function (k) { return countSpots(k); })) {
+        msg = 'No learning points found for these skills in your draft. The mini-lessons are still worth a look.';
+      }
     }
+    notice.hidden = !msg;
+    notice.setAttribute('role', 'status');
+    notice.innerHTML = msg;
   }
 
   // ---------- Render: lessons ----------
 
   function renderTabs() {
     var tab = activeTab();
-    if (!state.doc.sample) { $('tabs').innerHTML = ''; return; }
+    if (!ready()) { $('tabs').innerHTML = ''; return; }
     $('tabs').innerHTML = ['np', 'pv', 'cv'].filter(function (k) { return state.on[k]; }).map(function (k) {
       return '<button type="button" role="tab" class="tab t-' + k + '" data-tab="' + k + '" aria-selected="' + (tab === k) + '">' + SKILLS[k].tab + ' · ' + countSpots(k) + '</button>';
     }).join('');
@@ -283,8 +314,10 @@
     var el = $('lesson');
     var tab = activeTab();
     el.className = 'lesson';
-    if (!state.doc.sample) {
-      el.innerHTML = '<div class="lesson-empty">Mini-lessons appear here once your draft has been analysed. Load the sample draft to see how they work.</div>';
+    if (!ready()) {
+      el.innerHTML = state.doc.status === 'loading'
+        ? '<div class="lesson-empty">Finding learning points in your draft…</div>'
+        : '<div class="lesson-empty">Mini-lessons appear here once your draft has been analysed.</div>';
       return;
     }
     if (!tab) {
@@ -312,24 +345,32 @@
     h += '<div class="watch"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8A3F06" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16.5v.5"></path></svg><span><strong>Watch out:</strong> ' + L.watch + '</span></div>';
 
     var A = L.activity;
+    var busy = !!state.checking[tab];
     h += '<div class="activity"><h3>' + A.title + '</h3>';
     A.items.forEach(function (it) {
       var v = state.ans[it.id] || '';
-      var r = state.checked[it.id] && v.trim() ? it.check(v) : null;
+      var r = state.fb[it.id] || null;
       var cls = r ? (r[0] ? 'ok' : 'bad') : '';
       h += '<div class="item"><label for="' + it.id + '">' + esc(it.prompt) + '</label>' +
         '<input id="' + it.id + '" data-ans="' + it.id + '" class="' + cls + '" value="' + esc(v) + '"' + (it.ph ? ' placeholder="' + esc(it.ph) + '"' : '') + ' autocomplete="off">' +
         (r ? '<div class="fb ' + cls + '" role="status">' + esc(r[1]) + '</div>' : '') + '</div>';
     });
-    h += '<div class="row"><button type="button" class="btn btn-dark" data-check="' + tab + '">Check my answers</button>' +
+    h += '<div class="row"><button type="button" class="btn btn-dark" data-check="' + tab + '"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Checking…' : 'Check my answers') + '</button>' +
       '<button type="button" class="btn btn-ghost" style="min-height:40px;font-size:13px" data-reveal="' + tab + '">' + (state.reveal[tab] ? 'Hide suggested answers' : 'Show suggested answers') + '</button></div>';
     if (state.reveal[tab]) h += '<div class="answers">' + A.answers.map(function (a) { return '<p>' + esc(a) + '</p>'; }).join('') + '</div>';
     h += '</div>';
 
-    var n = countSpots(tab);
-    h += '<div class="yours"><h3>Now look at your draft</h3><p>' + L.yours + '</p>';
-    for (var i = 1; i <= n; i++) {
-      h += '<label class="check"><input type="checkbox" style="accent-color:' + color + '">' + SKILLS[tab].letter + i + ' rewritten</label>';
+    var spots = spotsFor(tab);
+    h += '<div class="yours"><h3>Now look at your draft</h3>';
+    if (spots.length) {
+      h += '<p>' + L.yours + '</p>';
+      spots.forEach(function (sp) {
+        h += '<label class="check spot"><input type="checkbox" style="accent-color:' + color + '">' +
+          '<span><strong>' + SKILLS[tab].letter + sp.n + '</strong> “' + esc(shorten(sp.t, 70)) + '”' +
+          (sp.q ? '<span class="spot-q">' + esc(sp.q) + '</span>' : '') + '</span></label>';
+      });
+    } else {
+      h += '<p>No spots for this skill were found in your draft. The practice above is still worth a go, and you can check your next draft.</p>';
     }
     h += '</div>';
     h += '<label class="reflect"><span>' + L.reflect + '</span><textarea rows="3"></textarea></label>';
@@ -347,12 +388,102 @@
   // ---------- Loading drafts ----------
 
   function sampleDoc() {
-    return { title: SAMPLE.title, label: SAMPLE.label, paragraphs: SAMPLE.paragraphs, sample: true };
+    return { id: Date.now(), title: SAMPLE.title, label: SAMPLE.label, paragraphs: SAMPLE.paragraphs, sample: true, status: 'done' };
+  }
+
+  function splitParas(text) {
+    return text.split(/\n\s*\n/).map(function (p) { return p.trim(); }).filter(Boolean);
   }
 
   function userDoc(title, text) {
-    var paras = text.split(/\n\s*\n/).map(function (p) { return p.trim(); }).filter(Boolean);
-    return { title: title.trim(), label: (title.trim() || 'My draft') + ' · ' + words(text) + ' words', paragraphs: paras, sample: false };
+    var paras = splitParas(text);
+    return {
+      id: Date.now(),
+      title: title.trim(),
+      label: (title.trim() || 'My draft') + ' · ' + words(text) + ' words',
+      text: paras.join('\n\n'),
+      paragraphs: paras.map(function (p) { return [p]; }),
+      sample: false,
+      status: 'idle'
+    };
+  }
+
+  // Turns the spots returned by the API into highlighted segments.
+  // Each quote is matched to its first free (non-overlapping) place in the draft,
+  // and spots are numbered per skill in reading order.
+  function buildSegments(text, spots) {
+    var paras = splitParas(text);
+    var taken = paras.map(function () { return []; });
+    var hits = [];
+    spots.forEach(function (sp) {
+      for (var p = 0; p < paras.length; p++) {
+        var from = 0, idx;
+        while ((idx = paras[p].indexOf(sp.quote, from)) !== -1) {
+          var end = idx + sp.quote.length;
+          var clash = taken[p].some(function (r) { return idx < r[1] && end > r[0]; });
+          if (!clash) {
+            taken[p].push([idx, end]);
+            hits.push({ p: p, start: idx, end: end, s: sp.skill, q: sp.question });
+            return;
+          }
+          from = idx + 1;
+        }
+      }
+    });
+    hits.sort(function (a, b) { return a.p - b.p || a.start - b.start; });
+    var counts = { np: 0, pv: 0, cv: 0 };
+    hits.forEach(function (h) { h.n = ++counts[h.s]; });
+    return paras.map(function (para, p) {
+      var segs = [], pos = 0;
+      hits.filter(function (h) { return h.p === p; }).forEach(function (h) {
+        if (h.start > pos) segs.push(para.slice(pos, h.start));
+        segs.push({ t: para.slice(h.start, h.end), s: h.s, n: h.n, q: h.q });
+        pos = h.end;
+      });
+      if (pos < para.length) segs.push(para.slice(pos));
+      return segs;
+    });
+  }
+
+  function analyse(doc) {
+    doc.status = 'loading';
+    doc.error = null;
+    renderAll();
+    postJSON(API_ANALYSE, { title: doc.title, text: doc.text, skills: ['np', 'pv', 'cv'] })
+      .then(function (res) {
+        doc.paragraphs = buildSegments(doc.text, res.spots || []);
+        doc.status = 'done';
+      })
+      .catch(function (err) {
+        doc.status = 'error';
+        doc.error = err && err.code;
+      })
+      .then(function () {
+        if (state.doc === doc) renderAll();
+      });
+  }
+
+  // ---------- Checking practice answers ----------
+  // Uses Claude via /api/check; falls back to simple keyword rules if the
+  // service can't be reached (e.g. when the page is opened as a local file).
+
+  function checkAnswers(skill) {
+    var items = LESSONS[skill].activity.items.filter(function (it) { return (state.ans[it.id] || '').trim(); });
+    items.forEach(function (it) { delete state.fb[it.id]; });
+    if (!items.length) { renderLesson(); return; }
+    state.checking[skill] = true;
+    renderLesson();
+    postJSON(API_CHECK, { skill: skill, items: items.map(function (it) { return { prompt: it.prompt.replace(/^[a-z]\)\s*/, ''), answer: state.ans[it.id] }; }) })
+      .then(function (res) {
+        items.forEach(function (it, i) { var r = res.results[i]; state.fb[it.id] = [r.ok, r.feedback]; });
+      })
+      .catch(function () {
+        items.forEach(function (it) { state.fb[it.id] = it.check(state.ans[it.id]); });
+      })
+      .then(function () {
+        state.checking[skill] = false;
+        renderLesson();
+      });
   }
 
   // ---------- Events ----------
@@ -495,9 +626,9 @@
   $('back').addEventListener('click', showIntro);
 
   $('find').addEventListener('click', function () {
-    if (!state.doc.sample) { showWorkspace(sampleDoc()); return; }
     state.on = { np: true, pv: true, cv: true };
-    renderAll();
+    if (state.doc.sample) { renderAll(); return; }
+    analyse(state.doc);
   });
 
   $('focus').addEventListener('change', function (e) {
@@ -514,16 +645,16 @@
   });
 
   document.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-tab],[data-check],[data-reveal],#load-sample');
+    var t = e.target.closest('[data-tab],[data-check],[data-reveal],#load-sample,#retry');
     if (!t) return;
     if (t.id === 'load-sample') { showWorkspace(sampleDoc()); return; }
+    if (t.id === 'retry') { analyse(state.doc); return; }
     if (t.dataset.tab) {
       state.tab = t.dataset.tab;
       renderTabs(); renderLesson();
       if (t.classList.contains('marker') && window.innerWidth < 1100) $('tabs').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } else if (t.dataset.check) {
-      LESSONS[t.dataset.check].activity.items.forEach(function (it) { state.checked[it.id] = true; });
-      renderLesson();
+      checkAnswers(t.dataset.check);
     } else if (t.dataset.reveal) {
       state.reveal[t.dataset.reveal] = !state.reveal[t.dataset.reveal];
       renderLesson();
@@ -534,8 +665,8 @@
     var id = e.target.dataset.ans;
     if (!id) return;
     state.ans[id] = e.target.value;
-    if (state.checked[id]) {
-      state.checked[id] = false;
+    if (state.fb[id]) {
+      delete state.fb[id];
       e.target.className = '';
       var fb = e.target.parentNode.querySelector('.fb');
       if (fb) fb.remove();

@@ -15,16 +15,31 @@ A second mode, **Tutor feedback** (learning from tutors' comments), is planned.
 
 ## Run it
 
-It is a static site with no build step. Open `index.html` in a browser, or serve the folder:
+It is deployed on Vercel, which builds every push to `main`. There is no build step: static files plus two functions in `api/`.
 
-```
-python3 -m http.server 8000
-```
+To run it locally with the AI functions, use the Vercel CLI (`vercel dev`) with `ANTHROPIC_API_KEY` set. Opening `index.html` directly also works, but without AI analysis.
 
-To publish it, enable GitHub Pages for the `main` branch.
+## AI analysis (Anthropic API)
+
+Two serverless functions in `api/` call Claude. The API key lives only on the server.
+
+- `POST /api/analyse` finds places in a student's draft for each skill (noun phrases, precise vocabulary, concision). Each spot is an exact quote plus one guiding question. Claude is told never to rewrite the student's words, and quotes that don't appear in the draft are discarded.
+- `POST /api/check` judges answers to the practice activities and gives short feedback with a hint, not the full answer.
+
+Setup on Vercel: Project › Settings › Environment Variables
+
+| Name | Value |
+| --- | --- |
+| `ANTHROPIC_API_KEY` | your key (required) |
+| `ANTHROPIC_MODEL` | optional, defaults to `claude-sonnet-5-5` |
+
+Redeploy after adding or changing a variable.
+
+Without a key, the app still runs. The sample draft works, a student's own draft shows a "not set up yet" message, and practice answers are checked with simple keyword rules.
 
 ## Prototype limits
 
-- Learning points and lessons are hand-written for the sample draft (`app.js`, `SAMPLE` and `LESSONS`). A pasted draft is shown, but not analysed.
-- Activity answers are checked with simple keyword rules. In the full version an AI service would return the spots and judge the answers, using the same data shapes.
+- The mini-lessons themselves are hand-written (`LESSONS` in `app.js`). The AI finds examples in the student's draft and judges practice answers.
 - Only Noun phrases, Precise vocabulary and Concision are wired up. The other focus areas are placeholders.
+- The API endpoints are public, so anyone with the link can use your API credits. Add a sign-in or an access code before sharing widely.
+- Drafts are sent to Anthropic for analysis and aren't stored by the app.
