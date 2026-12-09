@@ -1,31 +1,58 @@
-/* Draft Lab – prototype of the "My draft" mode.
- * No backend: learning points are hand-authored for the sample draft.
- * In the real app, an AI service would return the same shapes (spots + lessons). */
+/* Draft Lab – the "My draft" mode.
+ * Students choose which aspects of their writing they want feedback on. Claude
+ * (via /api/analyse) marks places worth a second look, each with a guiding
+ * question, notes what is working well, and suggests lessons. Lessons for
+ * noun phrases, vocabulary and concision are hand-written; the others are
+ * written by Claude (/api/lesson). The sample draft's default feedback is
+ * hand-written so it works without the API. */
 (function () {
   'use strict';
 
   // ---------- Content ----------
 
+  // c = marker colour, t = tint, d = dark text colour (all pass contrast checks).
   var SKILLS = {
-    np: { name: 'Noun phrases', tab: 'Noun phrases', letter: 'N', color: 'var(--amber)' },
-    pv: { name: 'Precise vocabulary', tab: 'Vocabulary', letter: 'V', color: 'var(--blue)' },
-    cv: { name: 'Concision', tab: 'Concision', letter: 'C', color: 'var(--teal)' }
+    np: { name: 'Noun phrases', tab: 'Noun phrases', letter: 'N', group: 'Academic style', c: '#B45309', t: '#FCE7C2', d: '#8A3F06' },
+    pv: { name: 'Precise vocabulary', tab: 'Vocabulary', letter: 'V', group: 'Academic style', c: '#2D5BD1', t: '#E4ECFB', d: '#1E3F99' },
+    hd: { name: 'Hedging', tab: 'Hedging', letter: 'H', group: 'Academic style', c: '#7C3AED', t: '#EDE6FD', d: '#5B21B6' },
+    wv: { name: "Writer's voice", tab: 'Voice', letter: 'W', group: 'Academic style', c: '#BE185D', t: '#FBE4EE', d: '#9D174D' },
+    cv: { name: 'Concision', tab: 'Concision', letter: 'C', group: 'Concision', c: '#0F766E', t: '#E3F3F0', d: '#0B5C55' },
+    ar: { name: 'Argumentation', tab: 'Argument', letter: 'A', group: 'Argumentation', c: '#B91C1C', t: '#FBE3E3', d: '#7F1D1D' },
+    co: { name: 'Cohesion and flow', tab: 'Cohesion', letter: 'F', group: 'Cohesion and flow', c: '#0E7490', t: '#DDF1F5', d: '#155E75' },
+    so: { name: 'Use of sources', tab: 'Sources', letter: 'S', group: 'Use of sources', c: '#475569', t: '#E8ECF1', d: '#334155' },
+    ps: { name: 'Paragraph structure', tab: 'Paragraphs', letter: 'P', group: 'Paragraph structure', c: '#4D7C0F', t: '#ECF3DC', d: '#3F6212' }
   };
+  var ORDER = ['np', 'pv', 'hd', 'wv', 'cv', 'ar', 'co', 'so', 'ps'];
+  var GOOD = { c: '#1E7B3A', t: '#E6F4EA', d: '#14532D' };
 
   var SAMPLE = {
     title: "How has social media changed young people's political participation?",
     label: 'Sample draft · POLI1002 · Social media and youth participation',
+    paragraphs: [
+      'Social media has changed a lot of things about how young people get involved in politics. Lots of young people use platforms like TikTok and Instagram every day, and this means that they see political content more often than older people do.',
+      'When young people share political posts, it can make their friends more interested in elections. However, because the algorithms decide what people see, users often only see opinions that are the same as theirs. This is a big problem because it makes people more divided.',
+      'Also, when governments try to control what is posted online, it affects how freely people can discuss politics. Overall, social media is mostly positive for democracy, but it needs to be regulated carefully.'
+    ],
+    // Hand-written feedback for the default aspects (np, pv, cv).
+    spots: [
+      { skill: 'pv', quote: 'a lot of things', question: 'Which things, exactly, has social media changed? Could you name them?' },
+      { skill: 'pv', quote: 'Lots of', question: 'How many young people? Is there a figure, or a more precise word?' },
+      { skill: 'cv', quote: 'and this means that', question: 'Could a shorter link do the work of these four words?' },
+      { skill: 'np', quote: 'When young people share political posts', question: 'Who does what here? Which word could name the act of sharing?' },
+      { skill: 'np', quote: 'because the algorithms decide what people see', question: 'What action is described? Could it become a noun phrase that leads the sentence?' },
+      { skill: 'cv', quote: 'opinions that are the same as theirs', question: 'Is there one word that means "the same as theirs"?' },
+      { skill: 'pv', quote: 'a big problem', question: 'Big in what way: serious, widespread, long-lasting?' },
+      { skill: 'np', quote: 'when governments try to control what is posted online', question: 'Which noun names the act of controlling? What does that idea then do?' }
+    ],
+    strengths: [
+      { skill: 'pv', quote: 'political content', comment: '"Political content" is precise: it names exactly what young people see, so the reader doesn\'t have to guess.' },
+      { skill: 'cv', quote: 'it needs to be regulated carefully', comment: 'This closing clause is short and direct, so your final point lands clearly.' }
+    ],
     rationale: {
       np: 'You often describe events as full clauses ("When young people share…", "because the algorithms decide…"). You might consider whether turning some into noun phrases could make your argument sound more analytical.',
       pv: 'A few phrases, such as "a lot of things" and "a big problem", might leave a reader guessing. Perhaps consider naming exactly what you mean; it could make your claims clearer and easier to check.',
       cv: 'There may be a couple of places where an idea could be expressed in fewer words. Tightening them might free up words for analysis and make your argument easier to follow.'
-    },
-    // Each paragraph is a list of plain strings and highlighted spots.
-    paragraphs: [
-      ['Social media has changed ', { t: 'a lot of things', s: 'pv', n: 1, q: 'Which things, exactly, has social media changed? Could you name them?' }, ' about how young people get involved in politics. ', { t: 'Lots of', s: 'pv', n: 2, q: 'How many young people? Is there a figure, or a more precise word?' }, ' young people use platforms like TikTok and Instagram every day, ', { t: 'and this means that', s: 'cv', n: 1, q: 'Could a shorter link do the work of these four words?' }, ' they see political content more often than older people do.'],
-      [{ t: 'When young people share political posts', s: 'np', n: 1, q: 'Who does what here? Which word could name the act of sharing?' }, ', it can make their friends more interested in elections. However, ', { t: 'because the algorithms decide what people see', s: 'np', n: 2, q: 'What action is described? Could it become a noun phrase that leads the sentence?' }, ', users often only see ', { t: 'opinions that are the same as theirs', s: 'cv', n: 2, q: 'Is there one word that means "the same as theirs"?' }, '. This is ', { t: 'a big problem', s: 'pv', n: 3, q: 'Big in what way: serious, widespread, long-lasting?' }, ' because it makes people more divided.'],
-      ['Also, ', { t: 'when governments try to control what is posted online', s: 'np', n: 3, q: 'Which noun names the act of controlling? What does that idea then do?' }, ', it affects how freely people can discuss politics. Overall, social media is mostly positive for democracy, but it needs to be regulated carefully.']
-    ]
+    }
   };
 
   function words(t) { return t.trim().split(/\s+/).filter(Boolean).length; }
@@ -150,47 +177,49 @@
     }
   };
 
-  // Used when the analysis gives no rationale for a skill.
+  // Used when the analysis gives no rationale for an aspect.
   var RATIONALE_FALLBACK = {
     np: 'We noticed {n} in your draft where an event is written as a full clause. You might consider whether a noun phrase could help you write about ideas, not just events.',
     pv: 'We noticed {n} in your draft where a word might leave the reader guessing. Perhaps consider whether a more precise word could make your claim clearer.',
     cv: 'We noticed {n} in your draft where the idea could perhaps be said in fewer words. A little tightening might leave more room for analysis.'
   };
 
-  // Sidebar structure. Only skills with a lesson key are wired to highlights.
+  // Sidebar: the aspects a student can ask for feedback on.
   var CRITERIA = [
-    { name: 'Academic style', tone: 'blue', subs: [
-      { name: 'Noun phrases', key: 'np' },
-      { name: 'Precise vocabulary', key: 'pv' },
-      { name: 'Hedging' },
-      { name: "Writer's voice" }
+    { name: 'Academic style', subs: ['np', 'pv', 'hd', 'wv'] },
+    { key: 'cv', refine: [
+      { id: 'wordy', name: 'Wordy phrases' },
+      { id: 'repetition', name: 'Repetition' },
+      { id: 'openers', name: 'Empty openers' }
     ] },
-    { name: 'Concision', tone: 'teal', key: 'cv', subs: [
-      { name: 'Wordy phrases', on: true },
-      { name: 'Repetition', on: true },
-      { name: 'Empty openers' }
-    ] },
-    { name: 'Argumentation' },
-    { name: 'Cohesion and flow' },
-    { name: 'Use of sources' },
-    { name: 'Paragraph structure' }
+    { key: 'ar' },
+    { key: 'co' },
+    { key: 'so' },
+    { key: 'ps' }
   ];
+
+  // Aspects with hand-written sample feedback (so the sample works offline).
+  var BUILT_IN = ['np', 'pv', 'cv'];
 
   // ---------- State ----------
 
   var state = {
-    doc: null,           // { id, title, label, text, paragraphs: [segments], sample, status, error }
-    on: { np: true, pv: true, cv: true },
-    tab: 'np',
+    doc: null,           // { id, title, label, text, paragraphs: [segments], sample, status, error, skills, rationale, chosen, stale }
+    focus: { np: true, pv: true, cv: true },          // sidebar ticks: aspects to analyse
+    refine: { wordy: true, repetition: true, openers: true },
+    on: {},              // aspects shown while working (the student's picks)
+    tab: null,
     ans: {},
-    fb: {},              // activity item id -> [ok, feedback]
-    checking: {},        // skill -> true while answers are being checked
+    fb: {},              // activity item id -> [ok (true/false/null), feedback]
+    checking: {},        // aspect -> true while answers are being checked
     reveal: {},
-    picks: {}            // skills the student ticked in "What we found"
+    picks: {},           // aspects ticked in "What we found"
+    lessons: {}          // aspect -> { status: 'loading'|'done'|'error', lesson }
   };
 
   var API_ANALYSE = '/api/analyse';
   var API_CHECK = '/api/check';
+  var API_LESSON = '/api/lesson';
 
   // ---------- Helpers ----------
 
@@ -200,21 +229,30 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
-  function ready() { return !!state.doc && (state.doc.sample || state.doc.status === 'done'); }
+  function sv(k) { var s = k === 'good' ? GOOD : SKILLS[k]; return '--c:' + s.c + ';--t:' + s.t + ';--d:' + s.d; }
+  function chip(k) { return '<span class="chip" style="background:' + SKILLS[k].c + '">' + SKILLS[k].letter + '</span>'; }
+  function focusList() { return ORDER.filter(function (k) { return state.focus[k]; }); }
+  function docSkills() { return (state.doc && state.doc.skills) || []; }
+  function ready() { return !!state.doc && state.doc.status === 'done'; }
   // After analysis the student first picks suggestions; lessons open once they have.
   function working() { return ready() && !!state.doc.chosen; }
   function activeTab() {
     if (!working()) return null;
     if (state.on[state.tab]) return state.tab;
-    return ['np', 'pv', 'cv'].filter(function (k) { return state.on[k]; })[0] || null;
+    return suggestionList().map(function (x) { return x.k; }).filter(function (k) { return state.on[k]; })[0] || null;
   }
-  function spotsFor(key) {
+  function segs(filter) {
     var out = [];
-    state.doc.paragraphs.forEach(function (p) { p.forEach(function (seg) { if (typeof seg !== 'string' && seg.s === key) out.push(seg); }); });
+    if (!state.doc) return out;
+    state.doc.paragraphs.forEach(function (p) { p.forEach(function (seg) { if (typeof seg !== 'string' && filter(seg)) out.push(seg); }); });
     return out;
   }
-  function countSpots(key) { return spotsFor(key).length; }
+  function spotsFor(k) { return segs(function (s) { return !s.good && s.s === k; }); }
+  function goodFor(k) { return segs(function (s) { return s.good && s.s === k; }); }
+  function allGood() { return segs(function (s) { return s.good; }); }
+  function countSpots(k) { return spotsFor(k).length; }
   function shorten(t, n) { return t.length > n ? t.slice(0, n - 1) + '…' : t; }
+  function places(n) { return n === 1 ? '1 place' : n + ' places'; }
 
   function postJSON(url, body) {
     return fetch(url, {
@@ -233,15 +271,11 @@
 
   function showWorkspace(doc) {
     state.doc = doc;
-    state.tab = 'np';
-    state.picks = {};
-    state.on = { np: true, pv: true, cv: true };
     $('intro').hidden = true;
     $('workspace').hidden = false;
     $('doc-label').textContent = doc.label;
-    renderAll();
     window.scrollTo(0, 0);
-    if (!doc.sample) analyse(doc);
+    runAnalysis(doc);
   }
 
   function showIntro() {
@@ -250,266 +284,13 @@
     window.scrollTo(0, 0);
   }
 
-  // ---------- Render: sidebar ----------
-
-  function renderFocus() {
-    var html = '';
-    CRITERIA.forEach(function (c, i) {
-      var checked = c.key ? state.on[c.key] : (c.subs ? c.subs.some(function (s) { return s.key && state.on[s.key]; }) : false);
-      var cls = checked ? (c.tone === 'teal' ? ' on-teal' : ' on-blue') : '';
-      var attr = c.key ? ' data-key="' + c.key + '"' : (c.subs ? ' data-group="' + i + '"' : '');
-      html += '<label class="crit' + cls + '"><input type="checkbox"' + (checked ? ' checked' : '') + attr + '>' + esc(c.name) + '</label>';
-      if (c.subs && checked) {
-        html += '<div class="subs">';
-        c.subs.forEach(function (s) {
-          var on = s.key ? state.on[s.key] : !!s.on;
-          html += '<label class="sub' + (c.tone === 'teal' ? ' teal' : '') + (on ? '' : ' off') + '"><input type="checkbox"' + (on ? ' checked' : '') + (s.key ? ' data-key="' + s.key + '"' : '') + '>' + esc(s.name) + '</label>';
-        });
-        html += '</div>';
-      }
-    });
-    $('focus').innerHTML = html;
-    var busy = state.doc && state.doc.status === 'loading';
-    $('find').disabled = busy;
-    $('find').textContent = busy ? 'Finding learning points…' : 'Find learning points';
-  }
-
-  // ---------- Render: draft ----------
-
-  function renderLegend() {
-    if (!ready()) { $('legend').innerHTML = ''; return; }
-    $('legend').innerHTML = ['np', 'pv', 'cv'].filter(function (k) { return state.on[k]; }).map(function (k) {
-      return '<span><span class="chip bg-' + k + '">' + SKILLS[k].letter + '</span>' + SKILLS[k].name + '</span>';
-    }).join('');
-  }
-
-  function renderDraft() {
-    var d = state.doc;
-    var html = d.title ? '<h1>' + esc(d.title) + '</h1>' : '';
-    d.paragraphs.forEach(function (p) {
-      html += '<p>' + p.map(function (seg) {
-        if (typeof seg === 'string') return esc(seg);
-        if (!state.on[seg.s]) return esc(seg.t);
-        var label = SKILLS[seg.s].letter + seg.n;
-        return '<mark class="hl hl-' + seg.s + '" id="spot-' + seg.s + '-' + seg.n + '">' + esc(seg.t) + '</mark>' +
-          '<button type="button" class="marker bg-' + seg.s + '" data-tab="' + seg.s + '" aria-label="' + SKILLS[seg.s].name + ', spot ' + seg.n + '"' + (seg.q ? ' title="' + esc(seg.q) + '"' : '') + '>' + label + '</button>';
-      }).join('') + '</p>';
-    });
-    $('draft').innerHTML = html;
-    updateFocus();
-
-    var notice = $('notice');
-    var msg = '';
-    if (!d.sample) {
-      if (d.status === 'loading') {
-        msg = '<span class="spinner" aria-hidden="true"></span>Reading your draft for learning points. This usually takes 10 to 30 seconds.';
-      } else if (d.status === 'error') {
-        if (d.error === 'not_configured') msg = "The analysis service isn't set up yet, so we can't read your draft. (Site owner: add ANTHROPIC_API_KEY in the Vercel project settings.)";
-        else if (d.error === 'too_long') msg = 'Your draft is too long to analyse in one go (the limit is about 30,000 characters). Try a section of it.';
-        else msg = "Sorry, we couldn't analyse your draft just now.";
-        msg += ' <button type="button" class="btn btn-ghost" id="retry" style="min-height:36px;margin-left:6px">Try again</button>' +
-          ' <button type="button" class="btn btn-ghost" id="load-sample" style="min-height:36px">Use the sample draft</button>';
-      } else if (d.status === 'done' && !['np', 'pv', 'cv'].some(function (k) { return countSpots(k); })) {
-        msg = 'No learning points found for these skills in your draft. The mini-lessons are still worth a look.';
-      }
-    }
-    notice.hidden = !msg;
-    notice.setAttribute('role', 'status');
-    notice.innerHTML = msg;
-  }
-
-  // The open lesson's spots are circled in the draft; other skills fade back.
-  function updateFocus() {
-    var tab = activeTab();
-    var hasSpots = !!tab && countSpots(tab) > 0;
-    $('draft').className = 'draft' + (hasSpots ? ' focus-' + tab : '');
-    Array.prototype.forEach.call($('draft').querySelectorAll('.hl.pulse'), function (m) { m.classList.remove('pulse'); });
-    $('draft-hint').textContent = hasSpots
-      ? 'The places this lesson is about are circled. Select a marker to switch lessons.'
-      : ready() && !working()
-        ? 'Choose what to work on from the suggestions.'
-        : 'Select a marker in your draft to open its mini-lesson.';
-  }
-
-  function goToSpot(id) {
-    var el = document.getElementById(id);
-    if (!el) return;
-    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    el.classList.remove('pulse');
-    void el.offsetWidth; // restart the animation
-    el.classList.add('pulse');
-    setTimeout(function () { el.classList.remove('pulse'); }, 2600);
-  }
-
-  function rationaleFor(tab) {
-    var n = countSpots(tab);
-    if (!n) return 'We didn\'t notice this pattern in your draft, so you might treat this lesson as optional practice.';
-    var r = state.doc.rationale && state.doc.rationale[tab];
-    return r || RATIONALE_FALLBACK[tab].replace('{n}', n === 1 ? '1 place' : n + ' places');
-  }
-
-  // ---------- Render: lessons ----------
-
-  // ---------- Render: "What we found" suggestions ----------
-
-  function suggestionList() {
-    return ['np', 'pv', 'cv'].map(function (k) { return { k: k, n: countSpots(k) }; })
-      .sort(function (a, b) { return b.n - a.n; });
-  }
-
-  function renderSuggest() {
-    var el = $('suggest');
-    if (!ready()) { el.hidden = true; el.innerHTML = ''; return; }
-    el.hidden = false;
-    var list = suggestionList();
-    var found = list.filter(function (x) { return x.n > 0; });
-    var practice = list.filter(function (x) { return x.n === 0; });
-
-    if (state.doc.chosen) {
-      var chosen = list.filter(function (x) { return state.picks[x.k]; });
-      el.className = 'suggest suggest-compact';
-      el.innerHTML = '<span class="muted">Working on:</span>' +
-        chosen.map(function (x) { return '<span class="pick-chip"><span class="chip bg-' + x.k + '">' + SKILLS[x.k].letter + '</span>' + SKILLS[x.k].name + '</span>'; }).join('') +
-        '<button type="button" class="link-btn" data-change="1">Change</button>';
-      return;
-    }
-
-    function item(x, top) {
-      var on = !!state.picks[x.k];
-      return '<label class="suggest-item' + (on ? ' picked' : '') + (x.n ? '' : ' practice') + '" data-preview="' + x.k + '">' +
-        '<input type="checkbox" data-pick="' + x.k + '"' + (on ? ' checked' : '') + '>' +
-        '<span class="si-body"><span class="si-head"><span class="chip bg-' + x.k + '">' + SKILLS[x.k].letter + '</span>' +
-        '<strong>' + SKILLS[x.k].name + '</strong>' +
-        '<span class="si-count">' + (x.n ? (x.n === 1 ? '1 place' : x.n + ' places') : 'practice only') + '</span>' +
-        (top ? '<span class="si-top">Most frequent</span>' : '') + '</span>' +
-        '<span class="si-why">' + esc(rationaleFor(x.k)) + '</span></span></label>';
-    }
-
-    var picked = list.filter(function (x) { return state.picks[x.k]; }).length;
-    var h = '<h2>What we found in your draft</h2>';
-    h += found.length
-      ? '<p class="muted">Choose the suggestions you\'d like to investigate. Hover over one to see where it is in your draft. You can change your choice later.</p>'
-      : '<p class="muted">We didn\'t find these patterns in your draft. You can still choose a lesson to practise.</p>';
-    h += '<div class="si-list">' + found.map(function (x, i) { return item(x, i === 0 && found.length > 1 && x.n > found[1].n); }).join('') + '</div>';
-    if (practice.length && found.length) h += '<div class="si-sub">Not found in your draft, available as practice</div>';
-    if (practice.length) h += '<div class="si-list">' + practice.map(function (x) { return item(x, false); }).join('') + '</div>';
-    h += '<button type="button" class="btn btn-primary btn-wide" data-start="1"' + (picked ? '' : ' disabled') + '>' +
-      (picked ? 'Investigate selected (' + picked + ')' : 'Choose at least one suggestion') + '</button>';
-    el.className = 'suggest';
-    el.innerHTML = h;
-  }
-
-  function startWorking() {
-    var order = suggestionList().map(function (x) { return x.k; }).filter(function (k) { return state.picks[k]; });
-    if (!order.length) return;
-    state.doc.chosen = true;
-    state.on = { np: !!state.picks.np, pv: !!state.picks.pv, cv: !!state.picks.cv };
-    state.tab = order[0];
-    renderAll();
-    if (window.innerWidth < 1100) $('suggest').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
-
-  function reopenSuggestions() {
-    state.doc.chosen = false;
-    state.on = { np: true, pv: true, cv: true };
-    renderAll();
-  }
-
-  function renderTabs() {
-    var tab = activeTab();
-    $('tabs').hidden = !working();
-    if (!working()) { $('tabs').innerHTML = ''; return; }
-    $('tabs').innerHTML = ['np', 'pv', 'cv'].filter(function (k) { return state.on[k]; }).map(function (k) {
-      return '<button type="button" role="tab" class="tab t-' + k + '" data-tab="' + k + '" aria-selected="' + (tab === k) + '">' + SKILLS[k].tab + ' · ' + countSpots(k) + '</button>';
-    }).join('');
-  }
-
-  function renderLesson() {
-    var el = $('lesson');
-    var tab = activeTab();
-    el.className = 'lesson';
-    el.hidden = ready() && !working();
-    if (el.hidden) { el.innerHTML = ''; return; }
-    if (!ready()) {
-      el.innerHTML = state.doc.status === 'loading'
-        ? '<div class="lesson-empty">Finding learning points in your draft…</div>'
-        : '<div class="lesson-empty">Mini-lessons appear here once your draft has been analysed.</div>';
-      return;
-    }
-    if (!tab) {
-      el.innerHTML = '<div class="lesson-empty">Tick a skill in <strong>Focus on</strong> to see its learning points and mini-lesson.</div>';
-      return;
-    }
-    var L = LESSONS[tab];
-    var color = SKILLS[tab].color;
-    el.className = 'lesson ' + tab;
-    var h = '';
-    var first = spotsFor(tab)[0];
-    h += '<div class="why-box why-' + tab + '"><div class="why-label">Why this lesson?</div><p>' + esc(rationaleFor(tab)) + '</p>' +
-      (first ? '<button type="button" class="why-btn" data-goto="spot-' + tab + '-' + first.n + '">Show me in my draft</button>' : '') + '</div>';
-    h += '<div><div class="lk" style="color:' + (tab === 'np' ? 'var(--amber-dark)' : tab === 'pv' ? 'var(--blue-dark)' : 'var(--teal-dark)') + '">' + L.kicker + '</div>';
-    h += '<h2>' + L.title + '</h2><p class="intro-p">' + L.intro + '</p></div>';
-    h += '<div><h3>Why it matters</h3><ul>' + L.why.map(function (w) { return '<li>' + w + '</li>'; }).join('') + '</ul></div>';
-    h += '<div><h3>Compare</h3><div class="compare">';
-    L.compare.forEach(function (row, i) {
-      h += '<div>' + (i === 0 ? '<div class="cl">' + L.compareLabels[0] + '</div>' : '') + row[0] + '</div>';
-      h += '<div class="good">' + (i === 0 ? '<div class="cl">' + L.compareLabels[1] + '</div>' : '') + row[1] + '</div>';
-    });
-    h += '</div></div>';
-    h += '<div><h3>' + L.stepsTitle + '</h3><ol class="steps">';
-    L.steps.forEach(function (s, i) {
-      h += '<li><span class="n" style="background:' + color + '">' + (i + 1) + '</span><span><strong>' + s[0] + '</strong> ' + s[1] + '</span></li>';
-    });
-    h += '</ol></div>';
-    h += '<div class="watch"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8A3F06" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16.5v.5"></path></svg><span><strong>Watch out:</strong> ' + L.watch + '</span></div>';
-
-    var A = L.activity;
-    var busy = !!state.checking[tab];
-    h += '<div class="activity"><h3>' + A.title + '</h3>';
-    A.items.forEach(function (it) {
-      var v = state.ans[it.id] || '';
-      var r = state.fb[it.id] || null;
-      var cls = r ? (r[0] ? 'ok' : 'bad') : '';
-      h += '<div class="item"><label for="' + it.id + '">' + esc(it.prompt) + '</label>' +
-        '<input id="' + it.id + '" data-ans="' + it.id + '" class="' + cls + '" value="' + esc(v) + '"' + (it.ph ? ' placeholder="' + esc(it.ph) + '"' : '') + ' autocomplete="off">' +
-        (r ? '<div class="fb ' + cls + '" role="status">' + esc(r[1]) + '</div>' : '') + '</div>';
-    });
-    h += '<div class="row"><button type="button" class="btn btn-dark" data-check="' + tab + '"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Checking…' : 'Check my answers') + '</button>' +
-      '<button type="button" class="btn btn-ghost" style="min-height:40px;font-size:13px" data-reveal="' + tab + '">' + (state.reveal[tab] ? 'Hide suggested answers' : 'Show suggested answers') + '</button></div>';
-    if (state.reveal[tab]) h += '<div class="answers">' + A.answers.map(function (a) { return '<p>' + esc(a) + '</p>'; }).join('') + '</div>';
-    h += '</div>';
-
-    var spots = spotsFor(tab);
-    h += '<div class="yours"><h3>Now look at your draft</h3>';
-    if (spots.length) {
-      h += '<p>' + L.yours + '</p>';
-      spots.forEach(function (sp) {
-        h += '<label class="check spot"><input type="checkbox" style="accent-color:' + color + '">' +
-          '<span><strong>' + SKILLS[tab].letter + sp.n + '</strong> “' + esc(shorten(sp.t, 70)) + '”' +
-          (sp.q ? '<span class="spot-q">' + esc(sp.q) + '</span>' : '') + '</span>' +
-          '<button type="button" class="show-link" data-goto="spot-' + tab + '-' + sp.n + '" aria-label="Show ' + SKILLS[tab].letter + sp.n + ' in my draft">Show</button></label>';
-      });
-    } else {
-      h += '<p>No spots for this skill were found in your draft. The practice above is still worth a go, and you can check your next draft.</p>';
-    }
-    h += '</div>';
-    h += '<label class="reflect"><span>' + L.reflect + '</span><textarea rows="3"></textarea></label>';
-    el.innerHTML = h;
-  }
-
-  function renderAll() {
-    renderFocus();
-    renderLegend();
-    renderDraft();
-    renderSuggest();
-    renderTabs();
-    renderLesson();
-  }
-
-  // ---------- Loading drafts ----------
+  // ---------- Analysis ----------
 
   function sampleDoc() {
-    return { id: Date.now(), title: SAMPLE.title, label: SAMPLE.label, paragraphs: SAMPLE.paragraphs, rationale: SAMPLE.rationale, sample: true, status: 'done' };
+    return {
+      id: Date.now(), title: SAMPLE.title, label: SAMPLE.label, text: SAMPLE.paragraphs.join('\n\n'),
+      paragraphs: SAMPLE.paragraphs.map(function (p) { return [p]; }), sample: true, status: 'idle'
+    };
   }
 
   function splitParas(text) {
@@ -529,22 +310,74 @@
     };
   }
 
-  // Turns the spots returned by the API into highlighted segments.
-  // Each quote is matched to its first free (non-overlapping) place in the draft,
-  // and spots are numbered per skill in reading order.
-  function buildSegments(text, spots) {
+  // Analyses the draft for the ticked aspects. The sample uses its hand-written
+  // feedback when only those aspects are ticked; anything else goes to Claude.
+  function runAnalysis(doc) {
+    var skills = focusList();
+    doc.chosen = false;
+    doc.stale = false;
+    state.picks = {};
+    state.on = {};
+    state.tab = null;
+    if (!skills.length) {
+      doc.status = 'idle';
+      doc.paragraphs = splitParas(doc.text).map(function (p) { return [p]; });
+      renderAll();
+      return;
+    }
+    if (doc.sample && skills.every(function (k) { return BUILT_IN.indexOf(k) !== -1; })) {
+      applyResult(doc, {
+        skills: skills,
+        spots: SAMPLE.spots.filter(function (s) { return skills.indexOf(s.skill) !== -1; }),
+        strengths: SAMPLE.strengths.filter(function (s) { return skills.indexOf(s.skill) !== -1; }),
+        rationale: SAMPLE.rationale
+      });
+      renderAll();
+      return;
+    }
+    analyse(doc, skills);
+  }
+
+  function applyResult(doc, res) {
+    var skills = (res.skills || []).filter(function (k) { return SKILLS[k]; });
+    doc.skills = ORDER.filter(function (k) { return skills.indexOf(k) !== -1; });
+    doc.paragraphs = buildSegments(doc.text, res.spots || [], res.strengths || []);
+    doc.rationale = res.rationale || {};
+    doc.status = 'done';
+    doc.error = null;
+  }
+
+  function analyse(doc, skills) {
+    doc.status = 'loading';
+    doc.error = null;
+    renderAll();
+    var body = { title: doc.title, text: doc.text, skills: skills };
+    if (skills.indexOf('cv') !== -1) body.concision = Object.keys(state.refine).filter(function (r) { return state.refine[r]; });
+    postJSON(API_ANALYSE, body)
+      .then(function (res) { applyResult(doc, { skills: res.skills || skills, spots: res.spots, strengths: res.strengths, rationale: res.rationale }); })
+      .catch(function (err) { doc.status = 'error'; doc.error = err && err.code; })
+      .then(function () { if (state.doc === doc) renderAll(); });
+  }
+
+  // Turns spots and strengths into highlighted segments. Each quote is matched
+  // to its first free (non-overlapping) place in the draft; spots are numbered
+  // per aspect, strengths in one sequence, in reading order.
+  function buildSegments(text, spots, strengths) {
     var paras = splitParas(text);
     var taken = paras.map(function () { return []; });
+    var items = spots.map(function (s) { return { skill: s.skill, quote: s.quote, q: s.question, good: false }; })
+      .concat(strengths.map(function (s) { return { skill: s.skill, quote: s.quote, q: s.comment, good: true }; }));
     var hits = [];
-    spots.forEach(function (sp) {
+    items.forEach(function (it) {
+      if (!SKILLS[it.skill] || !it.quote) return;
       for (var p = 0; p < paras.length; p++) {
         var from = 0, idx;
-        while ((idx = paras[p].indexOf(sp.quote, from)) !== -1) {
-          var end = idx + sp.quote.length;
+        while ((idx = paras[p].indexOf(it.quote, from)) !== -1) {
+          var end = idx + it.quote.length;
           var clash = taken[p].some(function (r) { return idx < r[1] && end > r[0]; });
           if (!clash) {
             taken[p].push([idx, end]);
-            hits.push({ p: p, start: idx, end: end, s: sp.skill, q: sp.question });
+            hits.push({ p: p, start: idx, end: end, s: it.skill, q: it.q, good: it.good });
             return;
           }
           from = idx + 1;
@@ -552,60 +385,420 @@
       }
     });
     hits.sort(function (a, b) { return a.p - b.p || a.start - b.start; });
-    var counts = { np: 0, pv: 0, cv: 0 };
-    hits.forEach(function (h) { h.n = ++counts[h.s]; });
+    var counts = {}, goodCount = 0;
+    hits.forEach(function (h) { h.n = h.good ? ++goodCount : (counts[h.s] = (counts[h.s] || 0) + 1); });
     return paras.map(function (para, p) {
-      var segs = [], pos = 0;
+      var out = [], pos = 0;
       hits.filter(function (h) { return h.p === p; }).forEach(function (h) {
-        if (h.start > pos) segs.push(para.slice(pos, h.start));
-        segs.push({ t: para.slice(h.start, h.end), s: h.s, n: h.n, q: h.q });
+        if (h.start > pos) out.push(para.slice(pos, h.start));
+        out.push({ t: para.slice(h.start, h.end), s: h.s, n: h.n, q: h.q, good: h.good });
         pos = h.end;
       });
-      if (pos < para.length) segs.push(para.slice(pos));
-      return segs;
+      if (pos < para.length) out.push(para.slice(pos));
+      return out;
     });
   }
 
-  function analyse(doc) {
-    doc.status = 'loading';
-    doc.error = null;
-    doc.chosen = false;
-    state.picks = {};
+  // ---------- Render: sidebar ----------
+
+  function renderFocus() {
+    var html = '';
+    function sub(attr, on, label, colour) {
+      return '<label class="sub' + (on ? '' : ' off') + '"><input type="checkbox" ' + attr + (on ? ' checked' : '') +
+        ' style="accent-color:' + colour + '">' + esc(label) + '</label>';
+    }
+    CRITERIA.forEach(function (c, i) {
+      if (c.subs) {
+        var any = c.subs.some(function (k) { return state.focus[k]; });
+        html += '<label class="crit' + (any ? ' on' : '') + '"><input type="checkbox" data-group="' + i + '"' + (any ? ' checked' : '') + '>' + esc(c.name) + '</label>';
+        html += '<div class="subs">' + c.subs.map(function (k) { return sub('data-key="' + k + '"', state.focus[k], SKILLS[k].name, SKILLS[k].c); }).join('') + '</div>';
+      } else {
+        var on = !!state.focus[c.key];
+        html += '<label class="crit' + (on ? ' on' : '') + '" style="' + sv(c.key) + '"><input type="checkbox" data-key="' + c.key + '"' + (on ? ' checked' : '') +
+          ' style="accent-color:' + SKILLS[c.key].c + '">' + esc(SKILLS[c.key].name) + '</label>';
+        if (c.refine && on) {
+          html += '<div class="subs">' + c.refine.map(function (r) { return sub('data-refine="' + r.id + '"', state.refine[r.id], r.name, SKILLS[c.key].c); }).join('') + '</div>';
+        }
+      }
+    });
+    $('focus').innerHTML = html;
+    var busy = state.doc && state.doc.status === 'loading';
+    var none = !focusList().length;
+    var stale = state.doc && state.doc.stale;
+    var btn = $('find');
+    btn.disabled = busy || none;
+    btn.classList.toggle('btn-attn', !!stale && !busy && !none);
+    btn.textContent = busy ? 'Finding learning points…' : none ? 'Tick at least one aspect' : stale ? 'Update feedback' : 'Find learning points';
+  }
+
+  // ---------- Render: draft ----------
+
+  function shownSkills() {
+    if (!ready()) return [];
+    return working() ? docSkills().filter(function (k) { return state.on[k]; }) : docSkills();
+  }
+
+  function renderLegend() {
+    var list = shownSkills();
+    var html = list.map(function (k) { return '<span>' + chip(k) + SKILLS[k].name + '</span>'; }).join('');
+    if (list.length && allGood().some(function (g) { return list.indexOf(g.s) !== -1; })) {
+      html += '<span><span class="chip" style="background:' + GOOD.c + '">✓</span>Done well</span>';
+    }
+    $('legend').innerHTML = html;
+  }
+
+  function renderDraft() {
+    var d = state.doc;
+    var shown = shownSkills();
+    var html = d.title ? '<h1>' + esc(d.title) + '</h1>' : '';
+    d.paragraphs.forEach(function (p) {
+      html += '<p>' + p.map(function (seg) {
+        if (typeof seg === 'string') return esc(seg);
+        if (shown.indexOf(seg.s) === -1) return esc(seg.t);
+        if (seg.good) {
+          return '<mark class="hl hl-good" data-s="' + seg.s + '" id="good-' + seg.n + '" style="' + sv('good') + '">' + esc(seg.t) + '</mark>' +
+            '<button type="button" class="marker marker-good" data-s="' + seg.s + '" data-goodtab="' + seg.s + '" aria-label="Done well: ' + esc(seg.q) + '" title="' + esc(seg.q) + '" style="background:' + GOOD.c + '">✓</button>';
+        }
+        return '<mark class="hl" data-s="' + seg.s + '" id="spot-' + seg.s + '-' + seg.n + '" style="' + sv(seg.s) + '">' + esc(seg.t) + '</mark>' +
+          '<button type="button" class="marker" data-s="' + seg.s + '" data-tab="' + seg.s + '" aria-label="' + esc(SKILLS[seg.s].name) + ', spot ' + seg.n + '"' +
+          (seg.q ? ' title="' + esc(seg.q) + '"' : '') + ' style="background:' + SKILLS[seg.s].c + '">' + SKILLS[seg.s].letter + seg.n + '</button>';
+      }).join('') + '</p>';
+    });
+    $('draft').innerHTML = html;
+    updateFocus();
+
+    var msg = '';
+    if (d.status === 'loading') {
+      msg = '<span class="spinner" aria-hidden="true"></span>Reading your draft for ' + focusList().map(function (k) { return SKILLS[k].name.toLowerCase(); }).join(', ') + '. This usually takes 10 to 40 seconds.';
+    } else if (d.status === 'error') {
+      if (d.error === 'not_configured') msg = "The analysis service isn't set up yet, so we can't read your draft. (Site owner: add ANTHROPIC_API_KEY in the Vercel project settings.)";
+      else if (d.error === 'too_long') msg = 'Your draft is too long to analyse in one go (the limit is about 30,000 characters). You might try a section of it.';
+      else msg = "Sorry, we couldn't analyse your draft just now.";
+      msg += ' <button type="button" class="btn btn-ghost" id="retry" style="min-height:36px;margin-left:6px">Try again</button>';
+      if (!d.sample) msg += ' <button type="button" class="btn btn-ghost" id="load-sample" style="min-height:36px">Use the sample draft</button>';
+    } else if (d.status === 'idle' && !focusList().length) {
+      msg = 'Tick at least one aspect in <strong>Focus on</strong>, then press <strong>Find learning points</strong>.';
+    } else if (d.stale) {
+      msg = "You've changed what you'd like feedback on. Press <strong>Update feedback</strong> to look at your draft again.";
+    } else if (ready() && !docSkills().some(function (k) { return countSpots(k); })) {
+      msg = 'We didn\'t notice anything to work on for these aspects. You might look at what\'s working well, or try other aspects.';
+    }
+    var notice = $('notice');
+    notice.hidden = !msg;
+    notice.setAttribute('role', 'status');
+    notice.innerHTML = msg;
+  }
+
+  // Circles one aspect's places in the draft and fades the rest.
+  function paintFocus(k) {
+    var d = $('draft');
+    d.classList.toggle('focusing', !!k);
+    Array.prototype.forEach.call(d.querySelectorAll('[data-s]'), function (m) {
+      m.classList.toggle('on', !!k && m.getAttribute('data-s') === k);
+      m.classList.remove('pulse');
+    });
+  }
+
+  function updateFocus() {
+    var tab = activeTab();
+    var has = !!tab && (countSpots(tab) > 0 || goodFor(tab).length > 0);
+    paintFocus(has ? tab : null);
+    $('draft-hint').textContent = has
+      ? 'The places this lesson is about are circled. Select a marker to switch lessons.'
+      : ready() && !working()
+        ? 'Choose what to work on from the suggestions. Selecting a marker adds it to your choices.'
+        : 'Select a marker in your draft to open its mini-lesson.';
+  }
+
+  function goToSpot(id) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el.classList.remove('pulse');
+    void el.offsetWidth; // restart the animation
+    el.classList.add('pulse');
+    setTimeout(function () { el.classList.remove('pulse'); }, 2600);
+  }
+
+  function rationaleFor(k) {
+    var n = countSpots(k);
+    if (!n) return 'We didn\'t notice this pattern in your draft, so you might treat this lesson as optional practice.';
+    var r = state.doc.rationale && state.doc.rationale[k];
+    if (r) return r;
+    if (RATIONALE_FALLBACK[k]) return RATIONALE_FALLBACK[k].replace('{n}', places(n));
+    return 'We noticed ' + places(n) + ' in your draft that might be worth a second look for ' + SKILLS[k].name.toLowerCase() + '. You might find the lesson below helpful.';
+  }
+
+  // ---------- Render: "What we found" ----------
+
+  function suggestionList() {
+    return docSkills().map(function (k, i) { return { k: k, n: countSpots(k), i: i }; })
+      .sort(function (a, b) { return b.n - a.n || a.i - b.i; });
+  }
+
+  function goodList(goods) {
+    return '<ul class="good-list">' + goods.map(function (g) {
+      return '<li><span class="good-tick" aria-hidden="true">✓</span><div><span class="good-q">“' + esc(shorten(g.t, 90)) + '”</span>' +
+        '<span class="good-c">' + esc(g.q) + '</span>' +
+        '<span class="good-meta">' + esc(SKILLS[g.s].name) + ' · <button type="button" class="link-btn link-inline" data-goto="good-' + g.n + '">Show</button></span></div></li>';
+    }).join('') + '</ul>';
+  }
+
+  function renderSuggest() {
+    var el = $('suggest');
+    if (!ready()) { el.hidden = true; el.innerHTML = ''; return; }
+    el.hidden = false;
+    var list = suggestionList();
+    var found = list.filter(function (x) { return x.n > 0; });
+    var practice = list.filter(function (x) { return x.n === 0; });
+    var goods = allGood();
+
+    if (state.doc.chosen) {
+      var chosen = list.filter(function (x) { return state.picks[x.k]; });
+      el.className = 'suggest suggest-compact';
+      el.innerHTML = '<span class="muted">Working on:</span>' +
+        chosen.map(function (x) { return '<span class="pick-chip">' + chip(x.k) + esc(SKILLS[x.k].name) + '</span>'; }).join('') +
+        (goods.length ? '<span class="pick-good">✓ ' + goods.length + ' done well</span>' : '') +
+        '<button type="button" class="link-btn" data-change="1">Change</button>';
+      return;
+    }
+
+    function item(x, top) {
+      var on = !!state.picks[x.k];
+      return '<label class="suggest-item' + (on ? ' picked' : '') + (x.n ? '' : ' practice') + '" data-preview="' + x.k + '" style="' + sv(x.k) + '">' +
+        '<input type="checkbox" data-pick="' + x.k + '"' + (on ? ' checked' : '') + '>' +
+        '<span class="si-body"><span class="si-head">' + chip(x.k) +
+        '<strong>' + esc(SKILLS[x.k].name) + '</strong>' +
+        '<span class="si-count">' + (x.n ? places(x.n) : 'practice only') + '</span>' +
+        (top ? '<span class="si-top">Most frequent</span>' : '') + '</span>' +
+        '<span class="si-why">' + esc(rationaleFor(x.k)) + '</span></span></label>';
+    }
+
+    var picked = list.filter(function (x) { return state.picks[x.k]; }).length;
+    var h = '<h2>What we found in your draft</h2>';
+    if (goods.length) h += '<div class="good-box"><h3>What\'s working well</h3>' + goodList(goods) + '</div>';
+    h += '<h3 class="si-title">Suggestions to consider</h3>';
+    h += found.length
+      ? '<p class="muted">Choose the suggestions you\'d like to investigate. Hover over one to see where it is in your draft. You can change your choice later.</p>'
+      : '<p class="muted">We didn\'t notice these patterns in your draft. You can still choose a lesson to practise.</p>';
+    h += '<div class="si-list">' + found.map(function (x, i) { return item(x, i === 0 && found.length > 1 && x.n > found[1].n); }).join('') + '</div>';
+    if (practice.length && found.length) h += '<div class="si-sub">Not noticed in your draft, available as practice</div>';
+    if (practice.length) h += '<div class="si-list">' + practice.map(function (x) { return item(x, false); }).join('') + '</div>';
+    h += '<button type="button" class="btn btn-primary btn-wide" data-start="1"' + (picked ? '' : ' disabled') + '>' +
+      (picked ? 'Investigate selected (' + picked + ')' : 'Choose at least one suggestion') + '</button>';
+    el.className = 'suggest';
+    el.innerHTML = h;
+  }
+
+  function startWorking() {
+    var order = suggestionList().map(function (x) { return x.k; }).filter(function (k) { return state.picks[k]; });
+    if (!order.length) return;
+    state.doc.chosen = true;
+    state.on = {};
+    order.forEach(function (k) { state.on[k] = true; });
+    state.tab = order[0];
     renderAll();
-    postJSON(API_ANALYSE, { title: doc.title, text: doc.text, skills: ['np', 'pv', 'cv'] })
+    if (window.innerWidth < 1100) $('suggest').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function reopenSuggestions() {
+    state.doc.chosen = false;
+    renderAll();
+  }
+
+  // ---------- Render: lessons ----------
+
+  function renderTabs() {
+    var tab = activeTab();
+    $('tabs').hidden = !working();
+    if (!working()) { $('tabs').innerHTML = ''; return; }
+    $('tabs').innerHTML = suggestionList().filter(function (x) { return state.on[x.k]; }).map(function (x) {
+      return '<button type="button" role="tab" class="tab" style="' + sv(x.k) + '" data-tab="' + x.k + '" aria-selected="' + (tab === x.k) + '">' + SKILLS[x.k].tab + ' · ' + x.n + '</button>';
+    }).join('');
+  }
+
+  // Hand-written lessons (HTML allowed) or AI-generated ones (plain text, escaped).
+  function lessonFor(k) {
+    if (LESSONS[k]) return { L: LESSONS[k], html: true };
+    var g = state.lessons[k];
+    return g && g.status === 'done' ? { L: g.lesson, html: false } : null;
+  }
+
+  function convertLesson(k, raw) {
+    return {
+      generated: true,
+      kicker: 'Mini-lesson · ' + SKILLS[k].group,
+      title: raw.title,
+      intro: raw.intro,
+      why: raw.why,
+      compareLabels: raw.compare.labels,
+      compare: raw.compare.rows,
+      stepsTitle: raw.stepsTitle || 'How to do it',
+      steps: raw.steps.map(function (s) { return [s.head, s.text]; }),
+      watch: raw.watch,
+      activity: {
+        title: raw.activity.title,
+        task: raw.activity.task,
+        items: raw.activity.items.map(function (it, i) { return { id: k + '_' + i, prompt: it.prompt, ph: it.placeholder || '' }; }),
+        answers: raw.activity.answers
+      },
+      yours: raw.yours || 'You might look again at the places marked in your draft with this in mind.',
+      reflect: raw.reflect || 'Reflect: what will you look out for next time you write?'
+    };
+  }
+
+  function loadLesson(k) {
+    var cur = state.lessons[k];
+    if (cur && cur.status !== 'error') return;
+    var key = 'draftlab-lesson-v1-' + k;
+    try {
+      var cached = sessionStorage.getItem(key);
+      if (cached) { state.lessons[k] = { status: 'done', lesson: convertLesson(k, JSON.parse(cached)) }; return; }
+    } catch (e) { /* storage unavailable */ }
+    state.lessons[k] = { status: 'loading' };
+    postJSON(API_LESSON, { skill: k })
       .then(function (res) {
-        doc.paragraphs = buildSegments(doc.text, res.spots || []);
-        doc.rationale = res.rationale || {};
-        doc.status = 'done';
+        state.lessons[k] = { status: 'done', lesson: convertLesson(k, res.lesson) };
+        try { sessionStorage.setItem(key, JSON.stringify(res.lesson)); } catch (e) { /* ignore */ }
       })
-      .catch(function (err) {
-        doc.status = 'error';
-        doc.error = err && err.code;
-      })
-      .then(function () {
-        if (state.doc === doc) renderAll();
+      .catch(function () { state.lessons[k] = { status: 'error' }; })
+      .then(function () { if (activeTab() === k) renderLesson(); });
+  }
+
+  function whyBox(tab) {
+    var first = spotsFor(tab)[0];
+    return '<div class="why-box" style="' + sv(tab) + '"><div class="why-label">Why this lesson?</div><p>' + esc(rationaleFor(tab)) + '</p>' +
+      (first ? '<button type="button" class="why-btn" data-goto="spot-' + tab + '-' + first.n + '">Show me in my draft</button>' : '') + '</div>';
+  }
+
+  function yoursBox(tab, L, f) {
+    var spots = spotsFor(tab), goods = goodFor(tab);
+    var h = '<div class="yours"><h3>Now look at your draft</h3>';
+    if (spots.length) {
+      h += '<p>' + f(L ? L.yours : 'While this lesson is being written, you might look again at these places.') + '</p>';
+      spots.forEach(function (sp) {
+        h += '<label class="check spot"><input type="checkbox" style="accent-color:' + SKILLS[tab].c + '">' +
+          '<span><strong>' + SKILLS[tab].letter + sp.n + '</strong> “' + esc(shorten(sp.t, 70)) + '”' +
+          (sp.q ? '<span class="spot-q">' + esc(sp.q) + '</span>' : '') + '</span>' +
+          '<button type="button" class="show-link" data-goto="spot-' + tab + '-' + sp.n + '" aria-label="Show ' + SKILLS[tab].letter + sp.n + ' in my draft">Show</button></label>';
       });
+    } else {
+      h += '<p>We didn\'t notice this pattern in your draft. The practice above is still worth a go, and you can check your next draft.</p>';
+    }
+    if (goods.length) h += '<div class="done-well"><h4>Done well</h4>' + goodList(goods) + '</div>';
+    return h + '</div>';
+  }
+
+  function renderLesson() {
+    var el = $('lesson');
+    var tab = activeTab();
+    el.className = 'lesson';
+    el.hidden = ready() && !working();
+    if (el.hidden) { el.innerHTML = ''; return; }
+    if (!ready()) {
+      el.innerHTML = state.doc.status === 'loading'
+        ? '<div class="lesson-empty">Finding learning points in your draft…</div>'
+        : '<div class="lesson-empty">Mini-lessons appear here once your draft has been analysed.</div>';
+      return;
+    }
+    if (!tab) { el.innerHTML = '<div class="lesson-empty">Choose a suggestion to see its mini-lesson.</div>'; return; }
+
+    var got = lessonFor(tab);
+    var h = whyBox(tab);
+    if (!got) {
+      loadLesson(tab);
+      got = lessonFor(tab); // may have come from the session cache
+    }
+    if (!got) {
+      var st = state.lessons[tab];
+      h += st && st.status === 'error'
+        ? '<div class="lesson-wait">Sorry, we couldn\'t write this lesson just now. <button type="button" class="btn btn-ghost" data-relesson="' + tab + '" style="min-height:36px;margin-left:6px">Try again</button></div>'
+        : '<div class="lesson-wait"><span class="spinner" aria-hidden="true"></span>Writing a mini-lesson on ' + esc(SKILLS[tab].name.toLowerCase()) + '. This can take up to 30 seconds.</div>';
+      h += yoursBox(tab, null, esc);
+      el.className = 'lesson';
+      el.innerHTML = h;
+      return;
+    }
+
+    var L = got.L;
+    var f = got.html ? function (x) { return x; } : esc;
+    var color = SKILLS[tab].c;
+    h += '<div><div class="lk" style="color:' + SKILLS[tab].d + '">' + f(L.kicker) + '</div>';
+    h += '<h2>' + f(L.title) + '</h2>';
+    if (L.generated) h += '<p class="gen-note">This lesson was written by AI for Draft Lab and may contain mistakes.</p>';
+    h += '<p class="intro-p">' + f(L.intro) + '</p></div>';
+    h += '<div><h3>Why it matters</h3><ul>' + L.why.map(function (w) { return '<li>' + f(w) + '</li>'; }).join('') + '</ul></div>';
+    h += '<div><h3>Compare</h3><div class="compare" style="' + sv(tab) + '">';
+    L.compare.forEach(function (row, i) {
+      h += '<div>' + (i === 0 ? '<div class="cl">' + f(L.compareLabels[0]) + '</div>' : '') + f(row[0]) + '</div>';
+      h += '<div class="good">' + (i === 0 ? '<div class="cl">' + f(L.compareLabels[1]) + '</div>' : '') + f(row[1]) + '</div>';
+    });
+    h += '</div></div>';
+    h += '<div><h3>' + f(L.stepsTitle) + '</h3><ol class="steps">';
+    L.steps.forEach(function (s, i) {
+      h += '<li><span class="n" style="background:' + color + '">' + (i + 1) + '</span><span><strong>' + f(s[0]) + '</strong> ' + f(s[1]) + '</span></li>';
+    });
+    h += '</ol></div>';
+    if (L.watch) h += '<div class="watch"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8A3F06" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16.5v.5"></path></svg><span><strong>Watch out:</strong> ' + f(L.watch) + '</span></div>';
+
+    var A = L.activity;
+    var busy = !!state.checking[tab];
+    h += '<div class="activity"><h3>' + f(A.title) + '</h3>';
+    A.items.forEach(function (it) {
+      var v = state.ans[it.id] || '';
+      var r = state.fb[it.id] || null;
+      var cls = r ? (r[0] === true ? 'ok' : r[0] === false ? 'bad' : 'info') : '';
+      h += '<div class="item"><label for="' + it.id + '">' + esc(it.prompt) + '</label>' +
+        '<input id="' + it.id + '" data-ans="' + it.id + '" class="' + cls + '" value="' + esc(v) + '"' + (it.ph ? ' placeholder="' + esc(it.ph) + '"' : '') + ' autocomplete="off">' +
+        (r ? '<div class="fb ' + cls + '" role="status">' + esc(r[1]) + '</div>' : '') + '</div>';
+    });
+    h += '<div class="row"><button type="button" class="btn btn-dark" data-check="' + tab + '"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Checking…' : 'Check my answers') + '</button>' +
+      '<button type="button" class="btn btn-ghost" style="min-height:40px;font-size:13px" data-reveal="' + tab + '">' + (state.reveal[tab] ? 'Hide suggested answers' : 'Show suggested answers') + '</button></div>';
+    if (state.reveal[tab]) h += '<div class="answers">' + A.answers.map(function (a) { return '<p>' + esc(a) + '</p>'; }).join('') + '</div>';
+    h += '<p class="small muted">Answers are checked by AI, which can make mistakes.</p></div>';
+
+    h += yoursBox(tab, L, f);
+    h += '<label class="reflect"><span>' + f(L.reflect) + '</span><textarea rows="3"></textarea></label>';
+    el.className = 'lesson';
+    el.innerHTML = h;
+  }
+
+  function renderAll() {
+    renderFocus();
+    renderLegend();
+    renderDraft();
+    renderSuggest();
+    renderTabs();
+    renderLesson();
   }
 
   // ---------- Checking practice answers ----------
-  // Uses Claude via /api/check; falls back to simple keyword rules if the
-  // service can't be reached (e.g. when the page is opened as a local file).
+  // Uses Claude via /api/check. If the service can't be reached, hand-written
+  // lessons fall back to simple keyword rules; generated ones say so.
 
-  function checkAnswers(skill) {
-    var items = LESSONS[skill].activity.items.filter(function (it) { return (state.ans[it.id] || '').trim(); });
+  function checkAnswers(k) {
+    var got = lessonFor(k);
+    if (!got) return;
+    var A = got.L.activity;
+    var items = A.items.filter(function (it) { return (state.ans[it.id] || '').trim(); });
     items.forEach(function (it) { delete state.fb[it.id]; });
     if (!items.length) { renderLesson(); return; }
-    state.checking[skill] = true;
+    state.checking[k] = true;
     renderLesson();
-    postJSON(API_CHECK, { skill: skill, items: items.map(function (it) { return { prompt: it.prompt.replace(/^[a-z]\)\s*/, ''), answer: state.ans[it.id] }; }) })
+    var body = { skill: k, items: items.map(function (it) { return { prompt: it.prompt.replace(/^[a-z]\)\s*/, ''), answer: state.ans[it.id] }; }) };
+    if (got.L.generated) body.task = A.task;
+    postJSON(API_CHECK, body)
       .then(function (res) {
         items.forEach(function (it, i) { var r = res.results[i]; state.fb[it.id] = [r.ok, r.feedback]; });
       })
       .catch(function () {
-        items.forEach(function (it) { state.fb[it.id] = it.check(state.ans[it.id]); });
+        items.forEach(function (it) {
+          state.fb[it.id] = it.check ? it.check(state.ans[it.id])
+            : [null, "We couldn't check this just now. You might compare your answer with the suggested answers."];
+        });
       })
       .then(function () {
-        state.checking[skill] = false;
+        state.checking[k] = false;
         renderLesson();
       });
   }
@@ -749,34 +942,38 @@
 
   $('back').addEventListener('click', showIntro);
 
-  $('find').addEventListener('click', function () {
-    state.on = { np: true, pv: true, cv: true };
-    if (state.doc.sample) { state.doc.chosen = false; state.picks = {}; renderAll(); return; }
-    analyse(state.doc);
-  });
+  $('find').addEventListener('click', function () { runAnalysis(state.doc); });
 
+  // Sidebar ticks choose what the next analysis covers.
   $('focus').addEventListener('change', function (e) {
     var t = e.target;
-    if (t.dataset.key) {
-      state.on[t.dataset.key] = t.checked;
-      state.picks[t.dataset.key] = t.checked;
-      if (t.checked) state.tab = t.dataset.key;
-    } else if (t.dataset.group) {
-      CRITERIA[+t.dataset.group].subs.forEach(function (s) { if (s.key) state.on[s.key] = t.checked; });
-    } else {
-      return; // unwired criteria are visual only in this prototype
-    }
-    renderAll();
+    if (t.dataset.key) state.focus[t.dataset.key] = t.checked;
+    else if (t.dataset.group) CRITERIA[+t.dataset.group].subs.forEach(function (k) { state.focus[k] = t.checked; });
+    else if (t.dataset.refine) state.refine[t.dataset.refine] = t.checked;
+    else return;
+    var d = state.doc;
+    if (d && (d.status === 'done' || d.status === 'error')) d.stale = true;
+    renderFocus();
+    renderDraft();
   });
 
   document.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-tab],[data-check],[data-reveal],[data-goto],#load-sample,#retry');
+    var t = e.target.closest('[data-tab],[data-goodtab],[data-check],[data-reveal],[data-goto],[data-relesson],#load-sample,#retry');
     if (!t) return;
     if (t.id === 'load-sample') { showWorkspace(sampleDoc()); return; }
-    if (t.id === 'retry') { analyse(state.doc); return; }
+    if (t.id === 'retry') { runAnalysis(state.doc); return; }
     if (t.dataset.goto) { e.preventDefault(); goToSpot(t.dataset.goto); return; }
-    if (t.dataset.tab) {
-      state.tab = t.dataset.tab;
+    if (t.dataset.relesson) { state.lessons[t.dataset.relesson] = null; renderLesson(); return; }
+    var k = t.dataset.tab || t.dataset.goodtab;
+    if (k) {
+      if (!working()) {
+        // Before lessons open, a marker adds its aspect to the student's choices.
+        if (t.dataset.tab) { state.picks[k] = true; renderSuggest(); }
+        if (window.innerWidth < 1100) $('suggest').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+      if (!state.on[k]) return;
+      state.tab = k;
       renderTabs(); renderLesson(); updateFocus();
       if (t.classList.contains('marker') && window.innerWidth < 1100) $('tabs').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } else if (t.dataset.check) {
@@ -802,7 +999,7 @@
   // Hovering (or focusing) a suggestion circles its places in the draft.
   function preview(k) {
     if (working()) return;
-    $('draft').className = 'draft' + (k && countSpots(k) ? ' focus-' + k : '');
+    paintFocus(k && countSpots(k) ? k : null);
   }
   $('suggest').addEventListener('mouseover', function (e) { var it = e.target.closest('[data-preview]'); preview(it && it.dataset.preview); });
   $('suggest').addEventListener('mouseleave', function () { preview(null); });

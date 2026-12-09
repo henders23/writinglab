@@ -2,7 +2,7 @@
 
 A prototype app that helps university students learn from their own draft writing.
 
-Students add a draft and choose what to focus on (academic style, concision, argumentation and so on). The app highlights places in the draft that are worth a second look, then teaches the skill behind them in a short **mini-lesson**: why it matters, examples compared side by side, how to do it, a practice activity, a checklist for the student's own draft, and a reflection question.
+Students add a draft and choose what to focus on (academic style, concision, argumentation and so on). The app notes what is working well, highlights places in the draft that are worth a second look, then teaches the skill behind them in a short **mini-lesson**: why it matters, examples compared side by side, how to do it, a practice activity, a checklist for the student's own draft, and a reflection question.
 
 The app never rewrites the student's text. Practice uses new sentences; the student applies the skill to their own writing.
 
@@ -15,15 +15,31 @@ A second mode, **Tutor feedback** (learning from tutors' comments), is planned.
 
 ## Run it
 
-It is deployed on Vercel, which builds every push to `main`. There is no build step: static files plus two functions in `api/`.
+It is deployed on Vercel, which builds every push to `main`. There is no build step: static files plus three functions in `api/`.
 
 To run it locally with the AI functions, use the Vercel CLI (`vercel dev`) with `ANTHROPIC_API_KEY` set. Opening `index.html` directly also works, but without AI analysis.
 
+## What students can get feedback on
+
+Students tick the aspects they want in the **Focus on** sidebar:
+
+| Group | Aspects | Lesson |
+| --- | --- | --- |
+| Academic style | Noun phrases, Precise vocabulary | hand-written |
+| | Hedging, Writer's voice | written by Claude |
+| Concision | Concision (with wordy phrases, repetition and empty openers as optional focuses) | hand-written |
+| | Argumentation, Cohesion and flow, Use of sources, Paragraph structure | written by Claude |
+
+After analysis, "What we found" shows **what's working well** (specific strengths anchored in the student's words) and **suggestions to consider** (each with how many places it affects and a tentative "why"). Students choose which suggestions to investigate; each one opens a mini-lesson, with the relevant places circled in the draft.
+
+The sample draft has hand-written feedback for the three default aspects, so it works without the API. Ticking any other aspect sends it to Claude.
+
 ## AI analysis (Anthropic API)
 
-Two serverless functions in `api/` call Claude. The API key lives only on the server.
+Three serverless functions in `api/` call Claude. The API key lives only on the server; aspect definitions are shared in `api/_skills.js`.
 
-- `POST /api/analyse` finds places in a student's draft for each skill (noun phrases, precise vocabulary, concision). Each spot is an exact quote plus one guiding question. Claude is told never to rewrite the student's words, and quotes that don't appear in the draft are discarded.
+- `POST /api/analyse` gives feedback on the chosen aspects: places worth a second look (an exact quote plus a guiding question), strengths (a quote plus what works), and a tentatively worded rationale per aspect. Claude is told never to rewrite the student's words, and quotes that don't appear in the draft are discarded.
+- `POST /api/lesson` writes a mini-lesson in the same format as the hand-written ones, for aspects without one. It never sees the student's draft. Lessons are cached in the browser for the session.
 - `POST /api/check` judges answers to the practice activities and gives short feedback with a hint, not the full answer.
 
 Setup on Vercel: Project › Settings › Environment Variables
@@ -31,16 +47,19 @@ Setup on Vercel: Project › Settings › Environment Variables
 | Name | Value |
 | --- | --- |
 | `ANTHROPIC_API_KEY` | your key (required) |
-| `ANTHROPIC_MODEL` | optional: model for draft analysis, default `claude-sonnet-5-5` |
+| `ANTHROPIC_MODEL` | optional: model for analysis and lessons, default `claude-sonnet-5-5` |
 | `ANTHROPIC_CHECK_MODEL` | optional: model for checking practice answers, default `claude-haiku-5-5` |
 
-Draft analysis uses Sonnet because it needs careful judgement; checking short practice answers is simpler, so it uses the faster, cheaper Haiku. Redeploy after adding or changing a variable.
+Analysis and lesson writing use Sonnet because they need careful judgement; checking short practice answers is simpler, so it uses the faster, cheaper Haiku. Redeploy after adding or changing a variable.
 
-Without a key, the app still runs. The sample draft works, a student's own draft shows a "not set up yet" message, and practice answers are checked with simple keyword rules.
+Without a key, the app still runs: the sample draft works for the default aspects, other requests show a "not set up yet" message, and hand-written practice answers are checked with simple keyword rules.
+
+## Health warning
+
+The intro screen and a banner on the draft screen say that AI can make mistakes and that all feedback, comments and lessons are for information only. AI-written lessons and AI-checked answers carry their own short notes.
 
 ## Prototype limits
 
-- The mini-lessons themselves are hand-written (`LESSONS` in `app.js`). The AI finds examples in the student's draft and judges practice answers.
-- Only Noun phrases, Precise vocabulary and Concision are wired up. The other focus areas are placeholders.
 - The API endpoints are public, so anyone with the link can use your API credits. Add a sign-in or an access code before sharing widely.
 - Drafts are sent to Anthropic for analysis and aren't stored by the app.
+- The Tutor feedback mode is not built yet.
