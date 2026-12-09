@@ -9,7 +9,8 @@ The app never rewrites the student's text. Practice uses new sentences; the stud
 ## Screens
 
 1. **Intro**: what the app does, plus a form to paste or upload a draft (or try the sample). Uploads can be Word (.docx), PDF or plain text. The text is extracted in the browser: Word and PDF parsers ([mammoth](https://github.com/mwilliamson/mammoth.js) and [PDF.js](https://mozilla.github.io/pdf.js/)) load from jsDelivr only when such a file is chosen. Older .doc files and scanned PDFs can't be read; the app says so.
-2. **My draft**: focus sidebar, the draft with coloured markers, and the mini-lesson panel.
+2. **What would you like feedback on?**: the student chooses the areas they want comments and suggestions on. Each is a card with a short description and example; nothing is pre-selected. Concision has optional sub-focuses.
+3. **My draft**: the analysis. Sidebar (subject, type of writing and areas, all editable), the draft with coloured markers, "What we found", and the mini-lessons.
 
 A second mode, **Tutor feedback** (learning from tutors' comments), is planned.
 
@@ -21,7 +22,7 @@ To run it locally with the AI functions, use the Vercel CLI (`vercel dev`) with 
 
 ## What students can get feedback on
 
-Students tick the aspects they want in the **Focus on** sidebar:
+Students choose the aspects they want on the selection screen (and can change them later in the **Focus on** sidebar):
 
 | Group | Aspects | Lesson |
 | --- | --- | --- |

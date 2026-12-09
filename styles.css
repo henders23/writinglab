@@ -290,3 +290,33 @@ button { font: inherit; }
 .field-note .fn-meta { font-size: 12px; color: var(--muted); }
 .field-note.loading { color: var(--muted); flex-direction: row; align-items: center; font-size: 13px; }
 @media (max-width: 720px) { .field-row { grid-template-columns: 1fr; } }
+
+/* ---------- Step 2: choose areas for comment ---------- */
+.select { min-height: 100vh; padding: 24px clamp(20px, 5vw, 72px) 56px; }
+.select-wrap { max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+.back-link { margin-left: 0; align-self: flex-start; padding: 0; }
+.select-step { margin: 8px 0 0; font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.select h1 { margin: 0; font-family: var(--serif); font-weight: 600; font-size: clamp(30px, 4vw, 44px); line-height: 1.1; }
+.select-doc { margin: 0; font-size: 14px; color: var(--ink-2); }
+.select-doc:empty { display: none; }
+.select-tools { display: flex; align-items: center; gap: 16px; margin-top: 4px; }
+.select-tools .link-btn { margin-left: 0; }
+.select-tools #select-all { margin-left: auto; }
+.select-groups { display: flex; flex-direction: column; gap: 22px; }
+.sel-group h2 { margin: 0 0 10px; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.sel-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.sel-wrap { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); transition: border-color .15s, box-shadow .15s; }
+.sel-wrap:hover { border-color: var(--line-2); }
+.sel-wrap.on { border-color: var(--c); box-shadow: inset 4px 0 0 var(--c); }
+.sel-card { display: flex; gap: 12px; align-items: flex-start; padding: 16px; cursor: pointer; }
+.sel-card input { width: 20px; height: 20px; flex: 0 0 20px; margin-top: 1px; accent-color: var(--c); }
+.sel-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.sel-head { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; }
+.sel-desc { font-size: 13px; line-height: 1.5; color: var(--ink-2); }
+.sel-eg { font-size: 12px; line-height: 1.45; color: var(--muted); font-style: italic; }
+.sel-refine { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 0 16px 14px 48px; font-size: 13px; }
+.sel-refine label { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; cursor: pointer; }
+.sel-refine input { accent-color: var(--c); }
+.select-go { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; margin-top: 8px; }
+.select-go .btn { min-width: 240px; }
+.opt { font-weight: 400; color: var(--muted); }

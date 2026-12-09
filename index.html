@@ -42,8 +42,8 @@
 
       <form id="intro-form" class="intro-card" aria-label="Start with a draft">
         <h2>Start with a draft</h2>
-        <label for="draft-title">Essay question or title</label>
-        <input id="draft-title" type="text" placeholder="e.g. How has social media changed political participation?">
+        <label for="draft-title">Title or assignment question <span class="opt">(optional)</span></label>
+        <input id="draft-title" type="text" placeholder="e.g. The effect of temperature on enzyme activity">
 
         <div class="field-row">
           <div class="field">
@@ -75,12 +75,37 @@
           <span id="file-name" class="muted" aria-live="polite"></span>
         </div>
 
-        <button type="submit" class="btn btn-primary btn-wide">Continue to my draft</button>
+        <button type="submit" class="btn btn-primary btn-wide">Select areas for comment</button>
         <div class="or"><span>or</span></div>
         <button type="button" id="use-sample" class="btn btn-ghost btn-wide">Try it with a sample draft</button>
         <p class="muted small">Your draft is sent to an AI service (Anthropic's Claude) to be analysed. Draft Lab doesn't store it.</p>
         <p class="ai-note" role="note"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8A3F06" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16.5v.5"></path></svg><span><strong>AI can make mistakes.</strong> All feedback, comments and lessons in Draft Lab are for information only. Use your own judgement, and check with your tutor if you're unsure.</span></p>
       </form>
+    </div>
+  </section>
+
+  <!-- Choose areas for comment -->
+  <section id="select" class="select" hidden aria-labelledby="select-title">
+    <header class="intro-top">
+      <div class="brand">Draft Lab</div>
+      <span class="pill">Prototype</span>
+    </header>
+    <div class="select-wrap">
+      <button type="button" id="select-back" class="link-btn back-link">← Back</button>
+      <p class="select-step">Step 2 of 3</p>
+      <h1 id="select-title" tabindex="-1">What would you like feedback on?</h1>
+      <p class="lead">Choose the areas you'd like comments and suggestions on. Choosing a few gives more focused feedback; you can change your choice later.</p>
+      <p id="select-doc" class="select-doc"></p>
+      <div class="select-tools">
+        <span id="select-count" class="muted" aria-live="polite"></span>
+        <button type="button" id="select-all" class="link-btn">Select all</button>
+        <button type="button" id="select-none" class="link-btn">Clear</button>
+      </div>
+      <div id="select-groups" class="select-groups"></div>
+      <div class="select-go">
+        <button type="button" id="select-go" class="btn btn-primary">Get feedback</button>
+        <p class="ai-note" role="note"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8A3F06" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16.5v.5"></path></svg><span><strong>AI can make mistakes.</strong> All feedback, comments and lessons are for information only. Use your own judgement, and check with your tutor if you're unsure.</span></p>
+      </div>
     </div>
   </section>
 

@@ -23,6 +23,25 @@
     ps: { name: 'Paragraph structure', tab: 'Paragraphs', letter: 'P', group: 'Paragraph structure', c: '#4D7C0F', t: '#ECF3DC', d: '#3F6212' }
   };
   var ORDER = ['np', 'pv', 'hd', 'wv', 'cv', 'ar', 'co', 'so', 'ps'];
+
+  // Student-facing descriptions for the "What would you like feedback on?" step.
+  var DESCRIBE = {
+    np: { desc: 'Turning actions into compact ideas, so you can write about processes and concepts.', eg: '“when prices rise quickly” → “a rapid rise in prices”' },
+    pv: { desc: 'Replacing vague words with exact ones, so the reader knows precisely what you mean.', eg: '“a lot of things”, “big”, “stuff”' },
+    hd: { desc: 'Claiming as much as your evidence allows: not too certain, not too cautious.', eg: '“proves” or “suggests”? “always” or “often”?' },
+    wv: { desc: 'Making your own position clear, and showing whose view is whose.', eg: '“I think…” or “This essay argues…”' },
+    cv: { desc: 'Saying it in fewer words, so your ideas stand out and you stay within word limits.', eg: '“due to the fact that” → “because”' },
+    ar: { desc: 'Clear claims backed by reasons and evidence, with other views considered.', eg: 'Is each claim supported? Is your overall position clear?' },
+    co: { desc: 'Linking ideas so the reader can follow from one sentence and paragraph to the next.', eg: 'Linking words, and what “this” or “it” refers to' },
+    so: { desc: 'Supporting your points with sources, and weaving them into your own argument.', eg: '“Studies show…” Which studies?' },
+    ps: { desc: 'Clear topic sentences, one main idea per paragraph, and each point developed.', eg: 'Does each paragraph have a clear job?' }
+  };
+  var SELECT_GROUPS = [
+    { name: 'Academic style', keys: ['np', 'pv', 'hd', 'wv'] },
+    { name: 'Concision', keys: ['cv'] },
+    { name: 'Argument and structure', keys: ['ar', 'co', 'ps'] },
+    { name: 'Using sources', keys: ['so'] }
+  ];
   var GOOD = { c: '#1E7B3A', t: '#E6F4EA', d: '#14532D' };
 
   // Types of writing (keys match api/_context.js).
@@ -217,7 +236,8 @@
 
   var state = {
     doc: null,           // { id, title, label, text, paragraphs: [segments], sample, status, error, skills, rationale, chosen, stale }
-    focus: { np: true, pv: true, cv: true },          // sidebar ticks: aspects to analyse
+    focus: {},           // aspects to analyse: chosen on the selection screen, editable in the sidebar
+    pending: null,       // the draft waiting on the selection screen
     refine: { wordy: true, repetition: true, openers: true },
     on: {},              // aspects shown while working (the student's picks)
     tab: null,
@@ -297,8 +317,51 @@
 
   // ---------- Screens ----------
 
+  // Step 2: choose areas for comment. Nothing is pre-selected.
+  function showSelect(doc) {
+    state.pending = doc;
+    state.focus = {};
+    state.refine = { wordy: true, repetition: true, openers: true };
+    $('intro').hidden = true;
+    $('workspace').hidden = true;
+    $('select').hidden = false;
+    var c = ctxText(state.ctx);
+    $('select-doc').innerHTML = (doc.sample ? '<strong>Sample draft</strong>' : '<strong>' + esc(doc.baseLabel) + '</strong>') + (c ? ' · ' + esc(c) : '');
+    renderSelect();
+    window.scrollTo(0, 0);
+    $('select-title').focus();
+  }
+
+  function renderSelect() {
+    var h = '';
+    SELECT_GROUPS.forEach(function (g) {
+      h += '<div class="sel-group"><h2>' + esc(g.name) + '</h2><div class="sel-grid">';
+      g.keys.forEach(function (k) {
+        var on = !!state.focus[k];
+        h += '<div class="sel-wrap' + (on ? ' on' : '') + '" style="' + sv(k) + '">' +
+          '<label class="sel-card"><input type="checkbox" data-skey="' + k + '"' + (on ? ' checked' : '') + '>' +
+          '<span class="sel-body"><span class="sel-head">' + chip(k) + esc(SKILLS[k].name) + '</span>' +
+          '<span class="sel-desc">' + esc(DESCRIBE[k].desc) + '</span>' +
+          '<span class="sel-eg">' + esc(DESCRIBE[k].eg) + '</span></span></label>';
+        if (k === 'cv' && on) {
+          h += '<div class="sel-refine" role="group" aria-label="Concision: what to look for">' + CRITERIA[1].refine.map(function (r) {
+            return '<label><input type="checkbox" data-refine="' + r.id + '"' + (state.refine[r.id] ? ' checked' : '') + '>' + esc(r.name) + '</label>';
+          }).join('') + '</div>';
+        }
+        h += '</div>';
+      });
+      h += '</div></div>';
+    });
+    $('select-groups').innerHTML = h;
+    var n = focusList().length;
+    $('select-count').textContent = n ? n + ' selected' : 'Nothing selected yet';
+    $('select-go').disabled = !n;
+    $('select-go').textContent = n ? 'Get feedback on ' + n + (n === 1 ? ' area' : ' areas') : 'Choose at least one area';
+  }
+
   function showWorkspace(doc) {
     state.doc = doc;
+    $('select').hidden = true;
     $('intro').hidden = true;
     $('workspace').hidden = false;
     $('doc-label').textContent = doc.label;
@@ -308,6 +371,7 @@
 
   function showIntro() {
     $('workspace').hidden = true;
+    $('select').hidden = true;
     $('intro').hidden = false;
     window.scrollTo(0, 0);
   }
@@ -316,7 +380,7 @@
 
   function sampleDoc() {
     return {
-      id: Date.now(), title: SAMPLE.title, label: 'Sample draft', text: SAMPLE.paragraphs.join('\n\n'),
+      id: Date.now(), title: SAMPLE.title, label: 'Sample draft', baseLabel: 'Sample draft', text: SAMPLE.paragraphs.join('\n\n'),
       paragraphs: SAMPLE.paragraphs.map(function (p) { return [p]; }), sample: true, status: 'idle'
     };
   }
@@ -883,7 +947,9 @@
 
   $('use-sample').addEventListener('click', function () {
     state.ctx = { subject: SAMPLE.ctx.subject, genre: SAMPLE.ctx.genre };
-    showWorkspace(sampleDoc());
+    $('draft-subject').value = SAMPLE.ctx.subject;
+    $('draft-genre').value = SAMPLE.ctx.genre;
+    showSelect(sampleDoc());
   });
 
   $('intro-form').addEventListener('submit', function (e) {
@@ -896,7 +962,27 @@
       return;
     }
     state.ctx = readCtx('draft-subject', 'draft-genre');
-    showWorkspace(userDoc($('draft-title').value, text));
+    showSelect(userDoc($('draft-title').value, text));
+  });
+
+  // ---------- Step 2 events ----------
+
+  $('select-groups').addEventListener('change', function (e) {
+    var t = e.target;
+    if (t.dataset.skey) state.focus[t.dataset.skey] = t.checked;
+    else if (t.dataset.refine) state.refine[t.dataset.refine] = t.checked;
+    else return;
+    var keep = t.dataset.skey ? '[data-skey="' + t.dataset.skey + '"]' : '[data-refine="' + t.dataset.refine + '"]';
+    renderSelect();
+    var again = document.querySelector('#select-groups ' + keep);
+    if (again) again.focus();
+  });
+  $('select-all').addEventListener('click', function () { ORDER.forEach(function (k) { state.focus[k] = true; }); renderSelect(); });
+  $('select-none').addEventListener('click', function () { state.focus = {}; renderSelect(); });
+  $('select-back').addEventListener('click', showIntro);
+  $('select-go').addEventListener('click', function () {
+    if (!focusList().length || !state.pending) return;
+    showWorkspace(state.pending);
   });
 
   // ---------- Reading uploaded work (.docx, .pdf, .txt) ----------
@@ -1050,7 +1136,7 @@
   document.addEventListener('click', function (e) {
     var t = e.target.closest('[data-tab],[data-goodtab],[data-check],[data-reveal],[data-goto],[data-relesson],#load-sample,#retry');
     if (!t) return;
-    if (t.id === 'load-sample') { state.ctx = { subject: SAMPLE.ctx.subject, genre: SAMPLE.ctx.genre }; showWorkspace(sampleDoc()); return; }
+    if (t.id === 'load-sample') { $('use-sample').click(); return; }
     if (t.id === 'retry') { runAnalysis(state.doc); return; }
     if (t.dataset.goto) { e.preventDefault(); goToSpot(t.dataset.goto); return; }
     if (t.dataset.relesson) { state.lessons[lessonKey(t.dataset.relesson)] = null; renderLesson(); return; }
