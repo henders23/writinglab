@@ -31,9 +31,10 @@ Setup on Vercel: Project › Settings › Environment Variables
 | Name | Value |
 | --- | --- |
 | `ANTHROPIC_API_KEY` | your key (required) |
-| `ANTHROPIC_MODEL` | optional, defaults to `claude-sonnet-5-5` |
+| `ANTHROPIC_MODEL` | optional: model for draft analysis, default `claude-sonnet-5-5` |
+| `ANTHROPIC_CHECK_MODEL` | optional: model for checking practice answers, default `claude-haiku-5-5` |
 
-Redeploy after adding or changing a variable.
+Draft analysis uses Sonnet because it needs careful judgement; checking short practice answers is simpler, so it uses the faster, cheaper Haiku. Redeploy after adding or changing a variable.
 
 Without a key, the app still runs. The sample draft works, a student's own draft shows a "not set up yet" message, and practice answers are checked with simple keyword rules.
 

@@ -2,13 +2,20 @@
 // Files whose names start with "_" are not exposed as routes by Vercel.
 //
 // Environment variables (set them in Vercel › Project › Settings › Environment Variables):
-//   ANTHROPIC_API_KEY   required
-//   ANTHROPIC_MODEL     optional, defaults to claude-sonnet-5-5
+//   ANTHROPIC_API_KEY        required
+//   ANTHROPIC_MODEL          optional, model for draft analysis (default claude-sonnet-5-5)
+//   ANTHROPIC_CHECK_MODEL    optional, model for checking practice answers (default claude-haiku-5-5)
 
 'use strict';
 
 var API_URL = 'https://api.anthropic.com/v1/messages';
-var DEFAULT_MODEL = 'claude-sonnet-5-5';
+// Draft analysis needs careful judgement (exact quotes, no rewriting, no
+// invented problems), so it uses Sonnet. Checking a short practice answer is
+// a simpler task, so it uses the faster, cheaper Haiku.
+var MODELS = {
+  analyse: function () { return process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5'; },
+  check: function () { return process.env.ANTHROPIC_CHECK_MODEL || 'claude-haiku-5-5'; }
+};
 
 function readBody(req) {
   if (req.body && typeof req.body === 'object') return Promise.resolve(req.body);
@@ -47,7 +54,7 @@ async function callTool(opts) {
       'anthropic-version': '2023-06-01'
     },
     body: JSON.stringify({
-      model: process.env.ANTHROPIC_MODEL || DEFAULT_MODEL,
+      model: (MODELS[opts.task] || MODELS.analyse)(),
       max_tokens: opts.maxTokens || 8000,
       // Some models don't allow a forced tool_choice, so the tool is offered
       // with "auto" and the instructions require it. parseReply() below also

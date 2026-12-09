@@ -53,6 +53,7 @@ module.exports = async function handler(req, res) {
 
   try {
     var out = await lib.callTool({
+      task: 'check',
       system: SYSTEM,
       user: user,
       maxTokens: 4000,
