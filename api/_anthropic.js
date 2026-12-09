@@ -48,10 +48,13 @@ async function callTool(opts) {
     },
     body: JSON.stringify({
       model: process.env.ANTHROPIC_MODEL || DEFAULT_MODEL,
-      max_tokens: opts.maxTokens || 2000,
-      system: opts.system,
+      max_tokens: opts.maxTokens || 8000,
+      // Some models don't allow a forced tool_choice, so the tool is offered
+      // with "auto" and the instructions require it. parseReply() below also
+      // accepts plain JSON text as a fallback.
+      system: opts.system + '\n\nAlways give your answer by calling the ' + opts.toolName + ' tool exactly once. Do not reply in prose.',
       tools: [{ name: opts.toolName, description: opts.toolDescription, input_schema: opts.schema }],
-      tool_choice: { type: 'tool', name: opts.toolName },
+      tool_choice: { type: 'auto' },
       messages: [{ role: 'user', content: opts.user }]
     })
   });
@@ -63,13 +66,24 @@ async function callTool(opts) {
     throw err;
   }
   var json = await resp.json();
-  var block = (json.content || []).find(function (b) { return b.type === 'tool_use' && b.name === opts.toolName; });
-  if (!block) {
-    var e2 = new Error('No structured answer returned');
+  var input = parseReply(json, opts.toolName);
+  if (!input) {
+    var e2 = new Error('No structured answer returned (stop_reason: ' + json.stop_reason + ')');
     e2.code = 'upstream';
     throw e2;
   }
-  return block.input;
+  return input;
+}
+
+// Prefers the tool call; otherwise looks for a JSON object in the text.
+function parseReply(json, toolName) {
+  var content = json.content || [];
+  var block = content.find(function (b) { return b.type === 'tool_use' && b.name === toolName; });
+  if (block && block.input && typeof block.input === 'object') return block.input;
+  var text = content.filter(function (b) { return b.type === 'text'; }).map(function (b) { return b.text; }).join('\n');
+  var fenced = /```(?:json)?\s*([\s\S]*?)```/.exec(text);
+  var candidate = fenced ? fenced[1] : text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1);
+  try { var obj = JSON.parse(candidate); return obj && typeof obj === 'object' ? obj : null; } catch (e) { return null; }
 }
 
 function fail(res, err) {

@@ -55,7 +55,7 @@ module.exports = async function handler(req, res) {
     var out = await lib.callTool({
       system: SYSTEM,
       user: user,
-      maxTokens: 800,
+      maxTokens: 4000,
       toolName: 'report_feedback',
       toolDescription: 'Report feedback for each item, in the same order as the items.',
       schema: {

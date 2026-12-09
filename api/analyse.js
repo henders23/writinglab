@@ -63,7 +63,7 @@ module.exports = async function handler(req, res) {
     var out = await lib.callTool({
       system: SYSTEM,
       user: user,
-      maxTokens: 2500,
+      maxTokens: 8000,
       toolName: 'report_spots',
       toolDescription: 'Report the places in the draft worth a second look, one entry per spot.',
       schema: {
