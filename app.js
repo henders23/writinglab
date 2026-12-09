@@ -16,9 +16,9 @@
     title: "How has social media changed young people's political participation?",
     label: 'Sample draft · POLI1002 · Social media and youth participation',
     rationale: {
-      np: 'You describe three events as full clauses ("When young people share…", "because the algorithms decide…"). Turning some into noun phrases would make your argument sound more analytical.',
-      pv: 'Three phrases, such as "a lot of things" and "a big problem", leave the reader guessing. Naming exactly what you mean will make your claims clearer and easier to check.',
-      cv: 'Two places use more words than the idea needs. Tightening them frees up words for analysis and makes your argument easier to follow.'
+      np: 'You often describe events as full clauses ("When young people share…", "because the algorithms decide…"). You might consider whether turning some into noun phrases could make your argument sound more analytical.',
+      pv: 'A few phrases, such as "a lot of things" and "a big problem", might leave a reader guessing. Perhaps consider naming exactly what you mean; it could make your claims clearer and easier to check.',
+      cv: 'There may be a couple of places where an idea could be expressed in fewer words. Tightening them might free up words for analysis and make your argument easier to follow.'
     },
     // Each paragraph is a list of plain strings and highlighted spots.
     paragraphs: [
@@ -152,9 +152,9 @@
 
   // Used when the analysis gives no rationale for a skill.
   var RATIONALE_FALLBACK = {
-    np: 'We found {n} in your draft where an event is written as a full clause. Practising noun phrases will help you write about ideas, not just events.',
-    pv: 'We found {n} in your draft where a vague word leaves the reader guessing. Precise words make your claims clearer.',
-    cv: 'We found {n} in your draft where you use more words than the idea needs. Concise writing leaves room for analysis.'
+    np: 'We noticed {n} in your draft where an event is written as a full clause. You might consider whether a noun phrase could help you write about ideas, not just events.',
+    pv: 'We noticed {n} in your draft where a word might leave the reader guessing. Perhaps consider whether a more precise word could make your claim clearer.',
+    cv: 'We noticed {n} in your draft where the idea could perhaps be said in fewer words. A little tightening might leave more room for analysis.'
   };
 
   // Sidebar structure. Only skills with a lesson key are wired to highlights.
@@ -343,7 +343,7 @@
 
   function rationaleFor(tab) {
     var n = countSpots(tab);
-    if (!n) return 'We didn\'t find this pattern in your draft, so this lesson is optional practice.';
+    if (!n) return 'We didn\'t notice this pattern in your draft, so you might treat this lesson as optional practice.';
     var r = state.doc.rationale && state.doc.rationale[tab];
     return r || RATIONALE_FALLBACK[tab].replace('{n}', n === 1 ? '1 place' : n + ' places');
   }
