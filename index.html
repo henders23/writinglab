@@ -91,20 +91,23 @@
       <span class="pill">Prototype</span>
     </header>
     <div class="select-wrap">
-      <button type="button" id="select-back" class="link-btn back-link">← Back</button>
-      <p class="select-step">Step 2 of 3</p>
-      <h1 id="select-title" tabindex="-1">What would you like feedback on?</h1>
-      <p class="lead">Choose the areas you'd like comments and suggestions on. Choosing a few gives more focused feedback; you can change your choice later.</p>
-      <p id="select-doc" class="select-doc"></p>
-      <div class="select-tools">
-        <span id="select-count" class="muted" aria-live="polite"></span>
-        <button type="button" id="select-all" class="link-btn">Select all</button>
-        <button type="button" id="select-none" class="link-btn">Clear</button>
+      <div class="select-nav">
+        <button type="button" id="select-back" class="link-btn back-link">← Back</button>
+        <span class="select-step">Step 2 of 3</span>
       </div>
-      <div id="select-groups" class="select-groups"></div>
-      <div class="select-go">
-        <button type="button" id="select-go" class="btn btn-primary">Get feedback</button>
-        <p class="ai-note" role="note"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8A3F06" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16.5v.5"></path></svg><span><strong>AI can make mistakes.</strong> All feedback, comments and lessons are for information only. Use your own judgement, and check with your tutor if you're unsure.</span></p>
+      <h1 id="select-title" tabindex="-1">What are you unsure about in this draft?</h1>
+      <p class="lead">Choose anything that sounds like you. We'll turn it into areas to look at.</p>
+      <p id="select-doc" class="select-doc"></p>
+      <div class="select-cols">
+        <fieldset id="concerns" class="concerns">
+          <legend class="visually-hidden">Your concerns</legend>
+        </fieldset>
+        <aside class="look-panel" aria-labelledby="look-title">
+          <h2 id="look-title">We'll look at</h2>
+          <div id="look-list" aria-live="polite"></div>
+          <button type="button" id="select-go" class="btn btn-primary btn-wide">Get feedback</button>
+          <p class="ai-note" role="note"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8A3F06" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16.5v.5"></path></svg><span><strong>AI can make mistakes.</strong> All feedback, comments and lessons are for information only. Use your own judgement, and check with your tutor if you're unsure.</span></p>
+        </aside>
       </div>
     </div>
   </section>

@@ -36,11 +36,26 @@
     so: { desc: 'Supporting your points with sources, and weaving them into your own argument.', eg: '“Studies show…” Which studies?' },
     ps: { desc: 'Clear topic sentences, one main idea per paragraph, and each point developed.', eg: 'Does each paragraph have a clear job?' }
   };
-  var SELECT_GROUPS = [
-    { name: 'Academic style', keys: ['np', 'pv', 'hd', 'wv'] },
-    { name: 'Concision', keys: ['cv'] },
-    { name: 'Argument and structure', keys: ['ar', 'co', 'ps'] },
-    { name: 'Using sources', keys: ['so'] }
+  // One-line hints for areas a student adds by hand.
+  var SHORT = {
+    np: 'Turning actions into compact ideas',
+    pv: 'Replacing vague words with exact ones',
+    hd: 'Claiming as much as your evidence allows',
+    wv: 'Making your own position clear',
+    cv: 'Saying it in fewer words',
+    ar: 'Claims backed by reasons and evidence',
+    co: 'Linking ideas so the reader can follow',
+    so: 'Supporting points with your reading',
+    ps: 'One clear job for each paragraph'
+  };
+
+  // Step 2: plain-language worries, each mapped to the areas it covers.
+  var CONCERNS = [
+    { id: 'academic', title: '“It doesn\'t sound academic enough”', sub: 'Wording, tone and how certain you sound', areas: ['np', 'pv', 'hd'] },
+    { id: 'wordy', title: '“It\'s too long, or wordy”', sub: 'Saying the same thing in fewer words', areas: ['cv'] },
+    { id: 'argument', title: '“My argument isn\'t clear”', sub: 'Claims, evidence and how ideas connect', areas: ['ar', 'co'] },
+    { id: 'sources', title: '“I\'m not sure I\'m using sources well”', sub: 'Backing up points with your reading', areas: ['so'] },
+    { id: 'unsure', title: '“I don\'t know. Suggest something for me”', sub: 'We\'ll start with three areas most students find useful', areas: ['pv', 'cv', 'ar'], dashed: true }
   ];
   var GOOD = { c: '#1E7B3A', t: '#E6F4EA', d: '#14532D' };
 
@@ -238,6 +253,9 @@
     doc: null,           // { id, title, label, text, paragraphs: [segments], sample, status, error, skills, rationale, chosen, stale }
     focus: {},           // aspects to analyse: chosen on the selection screen, editable in the sidebar
     pending: null,       // the draft waiting on the selection screen
+    concerns: {},        // step 2: worries ticked
+    override: {},        // step 2: areas the student ticked or unticked by hand
+    showMore: false,     // step 2: "Add another area" open
     refine: { wordy: true, repetition: true, openers: true },
     on: {},              // aspects shown while working (the student's picks)
     tab: null,
@@ -317,10 +335,13 @@
 
   // ---------- Screens ----------
 
-  // Step 2: choose areas for comment. Nothing is pre-selected.
+  // Step 2: "What are you unsure about?" Nothing is pre-selected.
   function showSelect(doc) {
     state.pending = doc;
     state.focus = {};
+    state.concerns = {};
+    state.override = {};
+    state.showMore = false;
     state.refine = { wordy: true, repetition: true, openers: true };
     $('intro').hidden = true;
     $('workspace').hidden = true;
@@ -332,31 +353,64 @@
     $('select-title').focus();
   }
 
-  function renderSelect() {
-    var h = '';
-    SELECT_GROUPS.forEach(function (g) {
-      h += '<div class="sel-group"><h2>' + esc(g.name) + '</h2><div class="sel-grid">';
-      g.keys.forEach(function (k) {
-        var on = !!state.focus[k];
-        h += '<div class="sel-wrap' + (on ? ' on' : '') + '" style="' + sv(k) + '">' +
-          '<label class="sel-card"><input type="checkbox" data-skey="' + k + '"' + (on ? ' checked' : '') + '>' +
-          '<span class="sel-body"><span class="sel-head">' + chip(k) + esc(SKILLS[k].name) + '</span>' +
-          '<span class="sel-desc">' + esc(DESCRIBE[k].desc) + '</span>' +
-          '<span class="sel-eg">' + esc(DESCRIBE[k].eg) + '</span></span></label>';
-        if (k === 'cv' && on) {
-          h += '<div class="sel-refine" role="group" aria-label="Concision: what to look for">' + CRITERIA[1].refine.map(function (r) {
-            return '<label><input type="checkbox" data-refine="' + r.id + '"' + (state.refine[r.id] ? ' checked' : '') + '>' + esc(r.name) + '</label>';
-          }).join('') + '</div>';
-        }
-        h += '</div>';
-      });
-      h += '</div></div>';
+  // Areas suggested by the ticked worries.
+  function concernAreas() {
+    var set = {};
+    CONCERNS.forEach(function (c) { if (state.concerns[c.id]) c.areas.forEach(function (k) { set[k] = true; }); });
+    return set;
+  }
+
+  // The areas that will be analysed: suggested ones, adjusted by hand.
+  function updateFocusFromConcerns() {
+    var base = concernAreas();
+    state.focus = {};
+    ORDER.forEach(function (k) {
+      var on = k in state.override ? state.override[k] : !!base[k];
+      if (on) state.focus[k] = true;
     });
-    $('select-groups').innerHTML = h;
+  }
+
+  function lookRow(k, hint) {
+    var on = !!state.focus[k];
+    var h = '<label class="look-row' + (on ? '' : ' off') + '" style="' + sv(k) + '" title="' + esc(DESCRIBE[k].desc) + '"><input type="checkbox" data-area="' + k + '"' + (on ? ' checked' : '') + '>' + chip(k) +
+      '<span class="look-text"><span class="look-name">' + esc(SKILLS[k].name) + '</span>' + (hint ? '<span class="look-desc">' + esc(SHORT[k]) + '</span>' : '') + '</span></label>';
+    if (k === 'cv' && on) {
+      h += '<div class="look-refine" role="group" aria-label="Concision: what to look for">' + CRITERIA[1].refine.map(function (r) {
+        return '<label><input type="checkbox" data-refine="' + r.id + '"' + (state.refine[r.id] ? ' checked' : '') + '>' + esc(r.name) + '</label>';
+      }).join('') + '</div>';
+    }
+    return h;
+  }
+
+  function renderSelect() {
+    updateFocusFromConcerns();
+    $('concerns').innerHTML = '<legend class="visually-hidden">Your concerns</legend>' + CONCERNS.map(function (c) {
+      var on = !!state.concerns[c.id];
+      return '<label class="concern' + (on ? ' on' : '') + (c.dashed ? ' dashed' : '') + '"><input type="checkbox" data-concern="' + c.id + '"' + (on ? ' checked' : '') + '>' +
+        '<span class="concern-body"><span class="concern-title">' + c.title + '</span><span class="concern-sub">' + c.sub + '</span></span></label>';
+    }).join('');
+
+    var base = concernAreas();
+    // Listed: suggested by a worry, or added by hand.
+    var listed = ORDER.filter(function (k) { return base[k] || state.override[k] === true; });
+    var others = ORDER.filter(function (k) { return listed.indexOf(k) === -1; });
+    var h = '';
+    if (listed.length) {
+      h += '<p class="look-hint">Untick anything you\'d rather skip.</p>' + listed.map(function (k) { return lookRow(k, false); }).join('');
+    } else {
+      h += '<p class="look-empty">Choose anything on the left that sounds like you, or add an area yourself.</p>';
+    }
+    if (others.length) {
+      h += '<div class="look-more"><button type="button" class="link-btn" data-more="1" aria-expanded="' + state.showMore + '">' +
+        (state.showMore ? 'Hide other areas' : 'Add another area') + '</button>';
+      if (state.showMore) h += '<div class="look-more-list">' + others.map(function (k) { return lookRow(k, true); }).join('') + '</div>';
+      h += '</div>';
+    }
+    $('look-list').innerHTML = h;
+
     var n = focusList().length;
-    $('select-count').textContent = n ? n + ' selected' : 'Nothing selected yet';
     $('select-go').disabled = !n;
-    $('select-go').textContent = n ? 'Get feedback on ' + n + (n === 1 ? ' area' : ' areas') : 'Choose at least one area';
+    $('select-go').textContent = n ? 'Get feedback on ' + n + (n === 1 ? ' area' : ' areas') : 'Choose something to look at';
   }
 
   function showWorkspace(doc) {
@@ -967,18 +1021,33 @@
 
   // ---------- Step 2 events ----------
 
-  $('select-groups').addEventListener('change', function (e) {
+  function refocus(sel) { var el = document.querySelector(sel); if (el) el.focus(); }
+
+  $('concerns').addEventListener('change', function (e) {
+    var id = e.target.dataset.concern;
+    if (!id) return;
+    state.concerns[id] = e.target.checked;
+    renderSelect();
+    refocus('[data-concern="' + id + '"]');
+  });
+
+  $('look-list').addEventListener('change', function (e) {
     var t = e.target;
-    if (t.dataset.skey) state.focus[t.dataset.skey] = t.checked;
+    if (t.dataset.area) state.override[t.dataset.area] = t.checked;
     else if (t.dataset.refine) state.refine[t.dataset.refine] = t.checked;
     else return;
-    var keep = t.dataset.skey ? '[data-skey="' + t.dataset.skey + '"]' : '[data-refine="' + t.dataset.refine + '"]';
+    var sel = t.dataset.area ? '[data-area="' + t.dataset.area + '"]' : '[data-refine="' + t.dataset.refine + '"]';
     renderSelect();
-    var again = document.querySelector('#select-groups ' + keep);
-    if (again) again.focus();
+    refocus('#look-list ' + sel);
   });
-  $('select-all').addEventListener('click', function () { ORDER.forEach(function (k) { state.focus[k] = true; }); renderSelect(); });
-  $('select-none').addEventListener('click', function () { state.focus = {}; renderSelect(); });
+
+  $('look-list').addEventListener('click', function (e) {
+    if (!e.target.closest('[data-more]')) return;
+    state.showMore = !state.showMore;
+    renderSelect();
+    refocus('#look-list [data-more]');
+  });
+
   $('select-back').addEventListener('click', showIntro);
   $('select-go').addEventListener('click', function () {
     if (!focusList().length || !state.pending) return;
