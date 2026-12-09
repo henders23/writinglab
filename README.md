@@ -34,12 +34,18 @@ After analysis, "What we found" shows **what's working well** (specific strength
 
 The sample draft has hand-written feedback for the three default aspects, so it works without the API. Ticking any other aspect sends it to Claude.
 
+## Subject and type of writing
+
+Students can give their **subject** (free text, with suggestions) and **type of writing** (essay, lab or research report, reflective writing, case study, literature review, dissertation or thesis chapter, or not sure). Both can be changed later in the sidebar.
+
+They shape the feedback: Claude judges the draft against the conventions typical of that field and genre (first person, hedging, citation practice, reporting verbs, noun-phrase density, structure), says so tentatively, defers to module guidance, and doesn't flag the field's technical terms. Strengths can name a convention handled well. AI-written lessons draw their examples and practice from the student's field, and hand-written lessons gain a short AI-written "In your discipline" note. Lessons and notes are cached per aspect, subject and type.
+
 ## AI analysis (Anthropic API)
 
-Three serverless functions in `api/` call Claude. The API key lives only on the server; aspect definitions are shared in `api/_skills.js`.
+Three serverless functions in `api/` call Claude. The API key lives only on the server; aspect definitions are shared in `api/_skills.js`, and subject and type handling in `api/_context.js`.
 
 - `POST /api/analyse` gives feedback on the chosen aspects: places worth a second look (an exact quote plus a guiding question), strengths (a quote plus what works), and a tentatively worded rationale per aspect. Claude is told never to rewrite the student's words, and quotes that don't appear in the draft are discarded.
-- `POST /api/lesson` writes a mini-lesson in the same format as the hand-written ones, for aspects without one. It never sees the student's draft. Lessons are cached in the browser for the session.
+- `POST /api/lesson` writes a mini-lesson (or, with `note: true`, a short discipline note for a hand-written lesson) in the same format as the hand-written ones, for aspects without one. It never sees the student's draft. Lessons are cached in the browser for the session.
 - `POST /api/check` judges answers to the practice activities and gives short feedback with a hint, not the full answer.
 
 Setup on Vercel: Project › Settings › Environment Variables

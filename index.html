@@ -45,6 +45,27 @@
         <label for="draft-title">Essay question or title</label>
         <input id="draft-title" type="text" placeholder="e.g. How has social media changed political participation?">
 
+        <div class="field-row">
+          <div class="field">
+            <label for="draft-subject">Subject</label>
+            <input id="draft-subject" type="text" list="subject-list" maxlength="80" placeholder="e.g. Politics or Nursing" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="draft-genre">Type of writing</label>
+            <select id="draft-genre">
+            <option value="other">Not sure / other</option>
+            <option value="essay">Essay</option>
+            <option value="report">Lab or research report</option>
+            <option value="reflective">Reflective writing</option>
+            <option value="case">Case study</option>
+            <option value="review">Literature review</option>
+            <option value="dissertation">Dissertation or thesis chapter</option>
+            </select>
+          </div>
+        </div>
+        <p class="muted small field-help">Feedback and lessons will reflect the conventions of your subject and type of writing.</p>
+        <datalist id="subject-list"><option value="Politics"></option><option value="International relations"></option><option value="History"></option><option value="English literature"></option><option value="Philosophy"></option><option value="Law"></option><option value="Economics"></option><option value="Psychology"></option><option value="Sociology"></option><option value="Education"></option><option value="Business and management"></option><option value="Accounting and finance"></option><option value="Geography"></option><option value="Biology"></option><option value="Biochemistry"></option><option value="Chemistry"></option><option value="Physics"></option><option value="Mathematics"></option><option value="Computer science"></option><option value="Mechanical engineering"></option><option value="Civil engineering"></option><option value="Electrical and electronic engineering"></option><option value="Medicine"></option><option value="Nursing"></option><option value="Dentistry"></option><option value="Veterinary science"></option><option value="Pharmacology"></option><option value="Earth sciences"></option></datalist>
+
         <label for="draft-text">Your draft</label>
         <textarea id="draft-text" rows="9" placeholder="Paste your draft here…"></textarea>
 
@@ -77,6 +98,21 @@
 
     <div class="ws-body">
       <aside class="sidebar" aria-label="Focus">
+        <div class="eyebrow">Your writing</div>
+        <div class="ctx">
+          <label for="ws-subject">Subject</label>
+          <input id="ws-subject" type="text" list="subject-list" maxlength="80" placeholder="e.g. Politics" autocomplete="off">
+          <label for="ws-genre">Type of writing</label>
+          <select id="ws-genre">
+            <option value="other">Not sure / other</option>
+            <option value="essay">Essay</option>
+            <option value="report">Lab or research report</option>
+            <option value="reflective">Reflective writing</option>
+            <option value="case">Case study</option>
+            <option value="review">Literature review</option>
+            <option value="dissertation">Dissertation or thesis chapter</option>
+          </select>
+        </div>
         <div class="eyebrow">Focus on</div>
         <div id="focus" class="focus"></div>
         <button type="button" id="find" class="btn btn-primary">Find learning points</button>

@@ -25,9 +25,21 @@
   var ORDER = ['np', 'pv', 'hd', 'wv', 'cv', 'ar', 'co', 'so', 'ps'];
   var GOOD = { c: '#1E7B3A', t: '#E6F4EA', d: '#14532D' };
 
+  // Types of writing (keys match api/_context.js).
+  var GENRES = {
+    other: 'Not sure / other',
+    essay: 'Essay',
+    report: 'Lab or research report',
+    reflective: 'Reflective writing',
+    case: 'Case study',
+    review: 'Literature review',
+    dissertation: 'Dissertation or thesis chapter'
+  };
+
   var SAMPLE = {
     title: "How has social media changed young people's political participation?",
     label: 'Sample draft · POLI1002 · Social media and youth participation',
+    ctx: { subject: 'Politics', genre: 'essay' },
     paragraphs: [
       'Social media has changed a lot of things about how young people get involved in politics. Lots of young people use platforms like TikTok and Instagram every day, and this means that they see political content more often than older people do.',
       'When young people share political posts, it can make their friends more interested in elections. However, because the algorithms decide what people see, users often only see opinions that are the same as theirs. This is a big problem because it makes people more divided.',
@@ -214,7 +226,9 @@
     checking: {},        // aspect -> true while answers are being checked
     reveal: {},
     picks: {},           // aspects ticked in "What we found"
-    lessons: {}          // aspect -> { status: 'loading'|'done'|'error', lesson }
+    lessons: {},         // aspect|context -> { status: 'loading'|'done'|'error', lesson }
+    notes: {},           // aspect|context -> { status, note }: "In your discipline" notes for hand-written lessons
+    ctx: { subject: '', genre: 'other' }   // the student's subject and type of writing
   };
 
   var API_ANALYSE = '/api/analyse';
@@ -253,6 +267,20 @@
   function countSpots(k) { return spotsFor(k).length; }
   function shorten(t, n) { return t.length > n ? t.slice(0, n - 1) + '…' : t; }
   function places(n) { return n === 1 ? '1 place' : n + ' places'; }
+  function docCtx() { return (state.doc && state.doc.ctx) || state.ctx; }
+  function ctxKey(c) { c = c || docCtx(); return (c.subject || '').trim().toLowerCase() + '|' + c.genre; }
+  function ctxKnown(c) { c = c || docCtx(); return !!(c.subject || '').trim() || c.genre !== 'other'; }
+  function ctxText(c) {
+    c = c || docCtx();
+    var parts = [];
+    if ((c.subject || '').trim()) parts.push(c.subject.trim());
+    if (c.genre !== 'other') parts.push(GENRES[c.genre].toLowerCase());
+    return parts.join(' · ');
+  }
+  function sameCtx(a, b) { return ctxKey(a) === ctxKey(b); }
+  function readCtx(subjectEl, genreEl) {
+    return { subject: $(subjectEl).value.replace(/\s+/g, ' ').trim().slice(0, 80), genre: GENRES[$(genreEl).value] ? $(genreEl).value : 'other' };
+  }
 
   function postJSON(url, body) {
     return fetch(url, {
@@ -288,7 +316,7 @@
 
   function sampleDoc() {
     return {
-      id: Date.now(), title: SAMPLE.title, label: SAMPLE.label, text: SAMPLE.paragraphs.join('\n\n'),
+      id: Date.now(), title: SAMPLE.title, label: 'Sample draft', text: SAMPLE.paragraphs.join('\n\n'),
       paragraphs: SAMPLE.paragraphs.map(function (p) { return [p]; }), sample: true, status: 'idle'
     };
   }
@@ -303,6 +331,7 @@
       id: Date.now(),
       title: title.trim(),
       label: (title.trim() || 'My draft') + ' · ' + words(text) + ' words',
+      baseLabel: (title.trim() || 'My draft') + ' · ' + words(text) + ' words',
       text: paras.join('\n\n'),
       paragraphs: paras.map(function (p) { return [p]; }),
       sample: false,
@@ -314,6 +343,10 @@
   // feedback when only those aspects are ticked; anything else goes to Claude.
   function runAnalysis(doc) {
     var skills = focusList();
+    doc.ctx = { subject: state.ctx.subject, genre: state.ctx.genre };
+    var c = ctxText(doc.ctx);
+    doc.label = (doc.sample ? 'Sample draft' : doc.baseLabel) + (c ? ' · ' + c : '');
+    $('doc-label').textContent = doc.label;
     doc.chosen = false;
     doc.stale = false;
     state.picks = {};
@@ -325,7 +358,7 @@
       renderAll();
       return;
     }
-    if (doc.sample && skills.every(function (k) { return BUILT_IN.indexOf(k) !== -1; })) {
+    if (doc.sample && sameCtx(doc.ctx, SAMPLE.ctx) && skills.every(function (k) { return BUILT_IN.indexOf(k) !== -1; })) {
       applyResult(doc, {
         skills: skills,
         spots: SAMPLE.spots.filter(function (s) { return skills.indexOf(s.skill) !== -1; }),
@@ -351,7 +384,7 @@
     doc.status = 'loading';
     doc.error = null;
     renderAll();
-    var body = { title: doc.title, text: doc.text, skills: skills };
+    var body = { title: doc.title, text: doc.text, skills: skills, subject: doc.ctx.subject, genre: doc.ctx.genre };
     if (skills.indexOf('cv') !== -1) body.concision = Object.keys(state.refine).filter(function (r) { return state.refine[r]; });
     postJSON(API_ANALYSE, body)
       .then(function (res) { applyResult(doc, { skills: res.skills || skills, spots: res.spots, strengths: res.strengths, rationale: res.rationale }); })
@@ -422,6 +455,8 @@
       }
     });
     $('focus').innerHTML = html;
+    if (document.activeElement !== $('ws-subject')) $('ws-subject').value = state.ctx.subject;
+    if (document.activeElement !== $('ws-genre')) $('ws-genre').value = state.ctx.genre;
     var busy = state.doc && state.doc.status === 'loading';
     var none = !focusList().length;
     var stale = state.doc && state.doc.stale;
@@ -469,7 +504,8 @@
 
     var msg = '';
     if (d.status === 'loading') {
-      msg = '<span class="spinner" aria-hidden="true"></span>Reading your draft for ' + focusList().map(function (k) { return SKILLS[k].name.toLowerCase(); }).join(', ') + '. This usually takes 10 to 40 seconds.';
+      msg = '<span class="spinner" aria-hidden="true"></span>Reading your draft for ' + focusList().map(function (k) { return SKILLS[k].name.toLowerCase(); }).join(', ') +
+        (ctxText() ? ', with ' + esc(ctxText()) + ' conventions in mind' : '') + '. This usually takes 10 to 40 seconds.';
     } else if (d.status === 'error') {
       if (d.error === 'not_configured') msg = "The analysis service isn't set up yet, so we can't read your draft. (Site owner: add ANTHROPIC_API_KEY in the Vercel project settings.)";
       else if (d.error === 'too_long') msg = 'Your draft is too long to analyse in one go (the limit is about 30,000 characters). You might try a section of it.';
@@ -618,16 +654,18 @@
   }
 
   // Hand-written lessons (HTML allowed) or AI-generated ones (plain text, escaped).
+  function lessonKey(k) { return k + '|' + ctxKey(); }
+
   function lessonFor(k) {
     if (LESSONS[k]) return { L: LESSONS[k], html: true };
-    var g = state.lessons[k];
+    var g = state.lessons[lessonKey(k)];
     return g && g.status === 'done' ? { L: g.lesson, html: false } : null;
   }
 
   function convertLesson(k, raw) {
     return {
       generated: true,
-      kicker: 'Mini-lesson · ' + SKILLS[k].group,
+      kicker: 'Mini-lesson · ' + SKILLS[k].group + (ctxText() ? ' · for ' + ctxText() : ''),
       title: raw.title,
       intro: raw.intro,
       why: raw.why,
@@ -648,21 +686,56 @@
   }
 
   function loadLesson(k) {
-    var cur = state.lessons[k];
+    var lk = lessonKey(k);
+    var cur = state.lessons[lk];
     if (cur && cur.status !== 'error') return;
-    var key = 'draftlab-lesson-v1-' + k;
+    var key = 'draftlab-lesson-v2-' + lk;
     try {
       var cached = sessionStorage.getItem(key);
-      if (cached) { state.lessons[k] = { status: 'done', lesson: convertLesson(k, JSON.parse(cached)) }; return; }
+      if (cached) { state.lessons[lk] = { status: 'done', lesson: convertLesson(k, JSON.parse(cached)) }; return; }
     } catch (e) { /* storage unavailable */ }
-    state.lessons[k] = { status: 'loading' };
-    postJSON(API_LESSON, { skill: k })
+    state.lessons[lk] = { status: 'loading' };
+    var c = docCtx();
+    postJSON(API_LESSON, { skill: k, subject: c.subject, genre: c.genre })
       .then(function (res) {
-        state.lessons[k] = { status: 'done', lesson: convertLesson(k, res.lesson) };
+        state.lessons[lk] = { status: 'done', lesson: convertLesson(k, res.lesson) };
         try { sessionStorage.setItem(key, JSON.stringify(res.lesson)); } catch (e) { /* ignore */ }
       })
-      .catch(function () { state.lessons[k] = { status: 'error' }; })
-      .then(function () { if (activeTab() === k) renderLesson(); });
+      .catch(function () { state.lessons[lk] = { status: 'error' }; })
+      .then(function () { if (activeTab() === k && lessonKey(k) === lk) renderLesson(); });
+  }
+
+  // "In your discipline": a short AI note added to the hand-written lessons.
+  function loadNote(k) {
+    if (!ctxKnown()) return;
+    var lk = lessonKey(k);
+    var cur = state.notes[lk];
+    if (cur && cur.status !== 'error') return;
+    var key = 'draftlab-note-v1-' + lk;
+    try {
+      var cached = sessionStorage.getItem(key);
+      if (cached !== null) { state.notes[lk] = { status: 'done', note: cached }; return; }
+    } catch (e) { /* storage unavailable */ }
+    state.notes[lk] = { status: 'loading' };
+    var c = docCtx();
+    postJSON(API_LESSON, { skill: k, subject: c.subject, genre: c.genre, note: true })
+      .then(function (res) {
+        state.notes[lk] = { status: 'done', note: res.note || '' };
+        try { sessionStorage.setItem(key, res.note || ''); } catch (e) { /* ignore */ }
+      })
+      .catch(function () { state.notes[lk] = { status: 'error' }; })
+      .then(function () { if (activeTab() === k && lessonKey(k) === lk) renderLesson(); });
+  }
+
+  function noteBox(k) {
+    if (!ctxKnown()) return '';
+    loadNote(k);
+    var n = state.notes[lessonKey(k)];
+    if (!n || n.status === 'error') return '';
+    if (n.status === 'loading') return '<div class="field-note loading"><span class="spinner" aria-hidden="true"></span>Adding a note for ' + esc(ctxText()) + '…</div>';
+    if (!n.note) return '';
+    return '<div class="field-note" style="' + sv(k) + '"><div class="fn-label">In your discipline</div><p>' + esc(n.note) + '</p>' +
+      '<div class="fn-meta">' + esc(ctxText()) + ' · written by AI. Conventions vary, so check your module guidance.</div></div>';
   }
 
   function whyBox(tab) {
@@ -727,6 +800,7 @@
     h += '<h2>' + f(L.title) + '</h2>';
     if (L.generated) h += '<p class="gen-note">This lesson was written by AI for Draft Lab and may contain mistakes.</p>';
     h += '<p class="intro-p">' + f(L.intro) + '</p></div>';
+    if (got.html) h += noteBox(tab);
     h += '<div><h3>Why it matters</h3><ul>' + L.why.map(function (w) { return '<li>' + f(w) + '</li>'; }).join('') + '</ul></div>';
     h += '<div><h3>Compare</h3><div class="compare" style="' + sv(tab) + '">';
     L.compare.forEach(function (row, i) {
@@ -787,6 +861,8 @@
     renderLesson();
     var body = { skill: k, items: items.map(function (it) { return { prompt: it.prompt.replace(/^[a-z]\)\s*/, ''), answer: state.ans[it.id] }; }) };
     if (got.L.generated) body.task = A.task;
+    body.subject = docCtx().subject;
+    body.genre = docCtx().genre;
     postJSON(API_CHECK, body)
       .then(function (res) {
         items.forEach(function (it, i) { var r = res.results[i]; state.fb[it.id] = [r.ok, r.feedback]; });
@@ -805,7 +881,10 @@
 
   // ---------- Events ----------
 
-  $('use-sample').addEventListener('click', function () { showWorkspace(sampleDoc()); });
+  $('use-sample').addEventListener('click', function () {
+    state.ctx = { subject: SAMPLE.ctx.subject, genre: SAMPLE.ctx.genre };
+    showWorkspace(sampleDoc());
+  });
 
   $('intro-form').addEventListener('submit', function (e) {
     e.preventDefault();
@@ -816,6 +895,7 @@
       $('draft-text').placeholder = 'Paste your draft here first, or try the sample draft below.';
       return;
     }
+    state.ctx = readCtx('draft-subject', 'draft-genre');
     showWorkspace(userDoc($('draft-title').value, text));
   });
 
@@ -957,13 +1037,23 @@
     renderDraft();
   });
 
+  function ctxChanged() {
+    state.ctx = readCtx('ws-subject', 'ws-genre');
+    var d = state.doc;
+    if (d && (d.status === 'done' || d.status === 'error')) d.stale = !sameCtx(state.ctx, d.ctx) || d.stale;
+    renderFocus();
+    renderDraft();
+  }
+  $('ws-subject').addEventListener('change', ctxChanged);
+  $('ws-genre').addEventListener('change', ctxChanged);
+
   document.addEventListener('click', function (e) {
     var t = e.target.closest('[data-tab],[data-goodtab],[data-check],[data-reveal],[data-goto],[data-relesson],#load-sample,#retry');
     if (!t) return;
-    if (t.id === 'load-sample') { showWorkspace(sampleDoc()); return; }
+    if (t.id === 'load-sample') { state.ctx = { subject: SAMPLE.ctx.subject, genre: SAMPLE.ctx.genre }; showWorkspace(sampleDoc()); return; }
     if (t.id === 'retry') { runAnalysis(state.doc); return; }
     if (t.dataset.goto) { e.preventDefault(); goToSpot(t.dataset.goto); return; }
-    if (t.dataset.relesson) { state.lessons[t.dataset.relesson] = null; renderLesson(); return; }
+    if (t.dataset.relesson) { state.lessons[lessonKey(t.dataset.relesson)] = null; renderLesson(); return; }
     var k = t.dataset.tab || t.dataset.goodtab;
     if (k) {
       if (!working()) {
