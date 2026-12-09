@@ -185,7 +185,8 @@
     ans: {},
     fb: {},              // activity item id -> [ok, feedback]
     checking: {},        // skill -> true while answers are being checked
-    reveal: {}
+    reveal: {},
+    picks: {}            // skills the student ticked in "What we found"
   };
 
   var API_ANALYSE = '/api/analyse';
@@ -200,8 +201,10 @@
     });
   }
   function ready() { return !!state.doc && (state.doc.sample || state.doc.status === 'done'); }
+  // After analysis the student first picks suggestions; lessons open once they have.
+  function working() { return ready() && !!state.doc.chosen; }
   function activeTab() {
-    if (!ready()) return null;
+    if (!working()) return null;
     if (state.on[state.tab]) return state.tab;
     return ['np', 'pv', 'cv'].filter(function (k) { return state.on[k]; })[0] || null;
   }
@@ -231,6 +234,8 @@
   function showWorkspace(doc) {
     state.doc = doc;
     state.tab = 'np';
+    state.picks = {};
+    state.on = { np: true, pv: true, cv: true };
     $('intro').hidden = true;
     $('workspace').hidden = false;
     $('doc-label').textContent = doc.label;
@@ -321,7 +326,9 @@
     Array.prototype.forEach.call($('draft').querySelectorAll('.hl.pulse'), function (m) { m.classList.remove('pulse'); });
     $('draft-hint').textContent = hasSpots
       ? 'The places this lesson is about are circled. Select a marker to switch lessons.'
-      : 'Select a marker in your draft to open its mini-lesson.';
+      : ready() && !working()
+        ? 'Choose what to work on from the suggestions.'
+        : 'Select a marker in your draft to open its mini-lesson.';
   }
 
   function goToSpot(id) {
@@ -343,9 +350,75 @@
 
   // ---------- Render: lessons ----------
 
+  // ---------- Render: "What we found" suggestions ----------
+
+  function suggestionList() {
+    return ['np', 'pv', 'cv'].map(function (k) { return { k: k, n: countSpots(k) }; })
+      .sort(function (a, b) { return b.n - a.n; });
+  }
+
+  function renderSuggest() {
+    var el = $('suggest');
+    if (!ready()) { el.hidden = true; el.innerHTML = ''; return; }
+    el.hidden = false;
+    var list = suggestionList();
+    var found = list.filter(function (x) { return x.n > 0; });
+    var practice = list.filter(function (x) { return x.n === 0; });
+
+    if (state.doc.chosen) {
+      var chosen = list.filter(function (x) { return state.picks[x.k]; });
+      el.className = 'suggest suggest-compact';
+      el.innerHTML = '<span class="muted">Working on:</span>' +
+        chosen.map(function (x) { return '<span class="pick-chip"><span class="chip bg-' + x.k + '">' + SKILLS[x.k].letter + '</span>' + SKILLS[x.k].name + '</span>'; }).join('') +
+        '<button type="button" class="link-btn" data-change="1">Change</button>';
+      return;
+    }
+
+    function item(x, top) {
+      var on = !!state.picks[x.k];
+      return '<label class="suggest-item' + (on ? ' picked' : '') + (x.n ? '' : ' practice') + '" data-preview="' + x.k + '">' +
+        '<input type="checkbox" data-pick="' + x.k + '"' + (on ? ' checked' : '') + '>' +
+        '<span class="si-body"><span class="si-head"><span class="chip bg-' + x.k + '">' + SKILLS[x.k].letter + '</span>' +
+        '<strong>' + SKILLS[x.k].name + '</strong>' +
+        '<span class="si-count">' + (x.n ? (x.n === 1 ? '1 place' : x.n + ' places') : 'practice only') + '</span>' +
+        (top ? '<span class="si-top">Most frequent</span>' : '') + '</span>' +
+        '<span class="si-why">' + esc(rationaleFor(x.k)) + '</span></span></label>';
+    }
+
+    var picked = list.filter(function (x) { return state.picks[x.k]; }).length;
+    var h = '<h2>What we found in your draft</h2>';
+    h += found.length
+      ? '<p class="muted">Choose the suggestions you\'d like to investigate. Hover over one to see where it is in your draft. You can change your choice later.</p>'
+      : '<p class="muted">We didn\'t find these patterns in your draft. You can still choose a lesson to practise.</p>';
+    h += '<div class="si-list">' + found.map(function (x, i) { return item(x, i === 0 && found.length > 1 && x.n > found[1].n); }).join('') + '</div>';
+    if (practice.length && found.length) h += '<div class="si-sub">Not found in your draft, available as practice</div>';
+    if (practice.length) h += '<div class="si-list">' + practice.map(function (x) { return item(x, false); }).join('') + '</div>';
+    h += '<button type="button" class="btn btn-primary btn-wide" data-start="1"' + (picked ? '' : ' disabled') + '>' +
+      (picked ? 'Investigate selected (' + picked + ')' : 'Choose at least one suggestion') + '</button>';
+    el.className = 'suggest';
+    el.innerHTML = h;
+  }
+
+  function startWorking() {
+    var order = suggestionList().map(function (x) { return x.k; }).filter(function (k) { return state.picks[k]; });
+    if (!order.length) return;
+    state.doc.chosen = true;
+    state.on = { np: !!state.picks.np, pv: !!state.picks.pv, cv: !!state.picks.cv };
+    state.tab = order[0];
+    renderAll();
+    if (window.innerWidth < 1100) $('suggest').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function reopenSuggestions() {
+    state.doc.chosen = false;
+    state.on = { np: true, pv: true, cv: true };
+    renderAll();
+  }
+
   function renderTabs() {
     var tab = activeTab();
-    if (!ready()) { $('tabs').innerHTML = ''; return; }
+    $('tabs').hidden = !working();
+    if (!working()) { $('tabs').innerHTML = ''; return; }
     $('tabs').innerHTML = ['np', 'pv', 'cv'].filter(function (k) { return state.on[k]; }).map(function (k) {
       return '<button type="button" role="tab" class="tab t-' + k + '" data-tab="' + k + '" aria-selected="' + (tab === k) + '">' + SKILLS[k].tab + ' · ' + countSpots(k) + '</button>';
     }).join('');
@@ -355,6 +428,8 @@
     var el = $('lesson');
     var tab = activeTab();
     el.className = 'lesson';
+    el.hidden = ready() && !working();
+    if (el.hidden) { el.innerHTML = ''; return; }
     if (!ready()) {
       el.innerHTML = state.doc.status === 'loading'
         ? '<div class="lesson-empty">Finding learning points in your draft…</div>'
@@ -426,6 +501,7 @@
     renderFocus();
     renderLegend();
     renderDraft();
+    renderSuggest();
     renderTabs();
     renderLesson();
   }
@@ -493,6 +569,8 @@
   function analyse(doc) {
     doc.status = 'loading';
     doc.error = null;
+    doc.chosen = false;
+    state.picks = {};
     renderAll();
     postJSON(API_ANALYSE, { title: doc.title, text: doc.text, skills: ['np', 'pv', 'cv'] })
       .then(function (res) {
@@ -673,7 +751,7 @@
 
   $('find').addEventListener('click', function () {
     state.on = { np: true, pv: true, cv: true };
-    if (state.doc.sample) { renderAll(); return; }
+    if (state.doc.sample) { state.doc.chosen = false; state.picks = {}; renderAll(); return; }
     analyse(state.doc);
   });
 
@@ -681,6 +759,7 @@
     var t = e.target;
     if (t.dataset.key) {
       state.on[t.dataset.key] = t.checked;
+      state.picks[t.dataset.key] = t.checked;
       if (t.checked) state.tab = t.dataset.key;
     } else if (t.dataset.group) {
       CRITERIA[+t.dataset.group].subs.forEach(function (s) { if (s.key) state.on[s.key] = t.checked; });
@@ -707,6 +786,28 @@
       renderLesson();
     }
   });
+
+  $('suggest').addEventListener('change', function (e) {
+    var k = e.target.dataset.pick;
+    if (!k) return;
+    state.picks[k] = e.target.checked;
+    renderSuggest();
+  });
+
+  $('suggest').addEventListener('click', function (e) {
+    if (e.target.closest('[data-start]')) startWorking();
+    else if (e.target.closest('[data-change]')) reopenSuggestions();
+  });
+
+  // Hovering (or focusing) a suggestion circles its places in the draft.
+  function preview(k) {
+    if (working()) return;
+    $('draft').className = 'draft' + (k && countSpots(k) ? ' focus-' + k : '');
+  }
+  $('suggest').addEventListener('mouseover', function (e) { var it = e.target.closest('[data-preview]'); preview(it && it.dataset.preview); });
+  $('suggest').addEventListener('mouseleave', function () { preview(null); });
+  $('suggest').addEventListener('focusin', function (e) { var it = e.target.closest('[data-preview]'); preview(it && it.dataset.preview); });
+  $('suggest').addEventListener('focusout', function () { preview(null); });
 
   $('lesson').addEventListener('input', function (e) {
     var id = e.target.dataset.ans;

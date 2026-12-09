@@ -222,3 +222,24 @@ button { font: inherit; }
 .why-btn { align-self: flex-start; background: none; border: 0; padding: 6px 0; min-height: 32px; font-weight: 600; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .show-link { margin-left: auto; flex: 0 0 auto; background: none; border: 1px solid var(--line-2); border-radius: 6px; padding: 4px 10px; min-height: 32px; font-size: 12px; font-weight: 600; color: var(--ink); cursor: pointer; }
 .show-link:hover { background: #F0F0EC; }
+
+/* ---------- What we found ---------- */
+.suggest { padding: 24px; display: flex; flex-direction: column; gap: 12px; border-bottom: 1px solid var(--line); }
+.suggest h2 { margin: 0; font-size: 20px; }
+.suggest > p { margin: 0; line-height: 1.5; }
+.si-list { display: flex; flex-direction: column; gap: 8px; }
+.si-sub { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin-top: 6px; }
+.suggest-item { display: flex; gap: 12px; align-items: flex-start; border: 1px solid var(--line); border-radius: 12px; padding: 14px; cursor: pointer; background: var(--paper); transition: border-color .15s, background .15s; }
+.suggest-item:hover { border-color: var(--line-2); background: #FAFAF8; }
+.suggest-item.picked { border: 2px solid var(--blue); padding: 13px; background: #F7F9FE; }
+.suggest-item input { width: 18px; height: 18px; margin-top: 2px; flex: 0 0 18px; accent-color: var(--blue); }
+.si-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.si-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.si-count { font-size: 12px; color: var(--muted); }
+.si-top { font-size: 11px; font-weight: 600; color: var(--amber-dark); background: var(--amber-tint); border-radius: 999px; padding: 2px 8px; }
+.si-why { font-size: 13px; line-height: 1.5; color: var(--ink-2); }
+.suggest-item.practice .si-why { color: var(--muted); }
+.suggest-compact { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px; font-size: 13px; }
+.pick-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--ground); border-radius: 999px; padding: 4px 10px 4px 4px; font-weight: 600; }
+.link-btn { margin-left: auto; background: none; border: 0; color: var(--blue); font-weight: 600; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; min-height: 36px; padding: 0 4px; }
+.lessons > .tabs[hidden] + .lesson { border-top: 0; }
